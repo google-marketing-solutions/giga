@@ -194,34 +194,6 @@ export const gemini =
     return responseText;
   };
 
-// Supported thinking levels for Gemini 3+ models (MINIMAL is not supported on
-// gemini-3.8-flash or gemini-3.1-pro-preview).
-type ThinkingLevel = 'LOW' | 'MEDIUM' | 'HIGH';
-
-// Gemini 3+ models accept thinkingLevel, while Gemini 2.5 models accept
-// thinkingBudget; the two fields are mutually exclusive in Vertex AI.
-type ThinkingConfig =
-  | { thinkingLevel: ThinkingLevel }
-  | { thinkingBudget: number };
-
-// Keep reasoning bounded to avoid MAX_TOKENS errors on large responses.
-const DEFAULT_THINKING_LEVEL: ThinkingLevel = 'LOW';
-const LEGACY_THINKING_BUDGET = 1024;
-// Matches Gemini 3.x and newer model IDs (e.g. gemini-3.8-flash,
-// gemini-3.1-pro-preview).
-const GEMINI_THINKING_LEVEL_MODEL_REGEX = /^gemini-([3-9]|\d{2,})[.-]/;
-
-/**
- * Returns the model-appropriate thinkingConfig for Vertex AI generateContent.
- * Gemini 3+ models (including gemini-3.8-flash) use thinkingLevel instead of
- * the deprecated thinkingBudget (which causes 400 INVALID_ARGUMENT errors),
- * while Gemini 2.5 models still require thinkingBudget.
- */
-const getThinkingConfig = (modelId: string): ThinkingConfig =>
-  GEMINI_THINKING_LEVEL_MODEL_REGEX.test(modelId ?? '')
-    ? { thinkingLevel: DEFAULT_THINKING_LEVEL }
-    : { thinkingBudget: LEGACY_THINKING_BUDGET };
-
 /**
  * @param {GeminiConfig} config
  * @param {string|Message[]} prompt
@@ -270,9 +242,13 @@ const getGeminiRequest = (
       max_output_tokens: config.maxOutputTokens,
       response_mime_type: config.responseType,
       response_schema: config.responseSchema,
-      // Use thinkingLevel for Gemini 3+ models (including gemini-3.8-flash)
-      // and thinkingBudget for legacy Gemini 2.5 models.
-      thinkingConfig: getThinkingConfig(config.modelId),
+      // Omit deprecated thinkingBudget for gemini-3.8-flash to avoid
+      // Vertex AI 400 INVALID_ARGUMENT errors; preserve it for other models.
+      ...(config.modelId !== 'gemini-3.8-flash' && {
+        thinkingConfig: {
+          thinkingBudget: 1024,
+        },
+      }),
     },
     tools: config.tools
       ? config.tools
