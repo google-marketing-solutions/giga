@@ -590,14 +590,12 @@ export const isEffectiveUser = () =>
 /**
  * Gets the script properties configuration accessing the Google Ads api and spreadsheet exports
  *
- * @returns An object containing the developer token, ads account ID, and spreadsheet URL.
+ * @returns An object containing the ads account ID and spreadsheet URL.
  */
 export const getScriptPropertiesConfiguration = () => {
-  const devToken = getScriptProperties('DEVELOPER_TOKEN');
   const adsAccountId = getScriptProperties('ADS_ACCOUNT_ID');
   const spreadsheetUrl = getScriptProperties('SPREADSHEET_URL');
   return {
-    hasDeveloperToken: !!devToken,
     hasAdsAccountId: !!adsAccountId,
     adsAccountId: adsAccountId || '',
     spreadsheetUrl: spreadsheetUrl || '',

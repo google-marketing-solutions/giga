@@ -72,13 +72,10 @@ const DEFAULT_KEYWORD_LIMIT = 5000;
 
 const properties: Record<string, string> = {
   ADS_ACCOUNT_ID: '',
-  DEVELOPER_TOKEN: '',
   GEMINI_API_KEY: '',
 };
 
 const getAdsClient = (customerIdOverride?: string) => {
-  const developerToken =
-    properties.DEVELOPER_TOKEN || getEnvVar('GOOGLE_ADS_DEVELOPER_TOKEN', '');
   const clientId = getEnvVar('GOOGLE_ADS_CLIENT_ID', '');
   const clientSecret = getEnvVar('GOOGLE_ADS_CLIENT_SECRET', '');
   const refreshToken = getEnvVar('GOOGLE_ADS_REFRESH_TOKEN', '');
@@ -90,7 +87,9 @@ const getAdsClient = (customerIdOverride?: string) => {
   const client = new GoogleAdsApi({
     client_id: clientId.trim(),
     client_secret: clientSecret.trim(),
-    developer_token: developerToken.trim(),
+    // Developer tokens were sunset on Sept 9, 2026 and are ignored by the API;
+    // google-ads-api v25 still requires the field in ClientOptions.
+    developer_token: '',
   });
 
   return client.Customer({
@@ -290,43 +289,33 @@ export async function getScriptPropertiesConfiguration(
   if (localConfig) {
     if (localConfig.ADS_ACCOUNT_ID)
       properties.ADS_ACCOUNT_ID = localConfig.ADS_ACCOUNT_ID;
-    if (localConfig.DEVELOPER_TOKEN)
-      properties.DEVELOPER_TOKEN = localConfig.DEVELOPER_TOKEN;
     if (localConfig.GEMINI_API_KEY)
       properties.GEMINI_API_KEY = localConfig.GEMINI_API_KEY;
   }
 
   const envAdsAccountId = getEnvVar('GOOGLE_ADS_CUSTOMER_ID', '');
-  const envDevToken = getEnvVar('GOOGLE_ADS_DEVELOPER_TOKEN', '');
   const adsAccountId = properties.ADS_ACCOUNT_ID || envAdsAccountId;
-  const devToken = properties.DEVELOPER_TOKEN || envDevToken;
 
   return {
     ADS_ACCOUNT_ID: adsAccountId,
-    DEVELOPER_TOKEN: devToken,
     GEMINI_API_KEY: properties.GEMINI_API_KEY,
     checked: true,
     adsAccountId: adsAccountId,
-    hasDeveloperToken: !!devToken,
-    hasEnvAdsCredentials: !!envAdsAccountId && !!envDevToken,
+    hasEnvAdsCredentials: !!envAdsAccountId,
   };
 }
 export async function setProperty(key: string, value: string) {
   properties[key] = value;
 
   const envAdsAccountId = getEnvVar('GOOGLE_ADS_CUSTOMER_ID', '');
-  const envDevToken = getEnvVar('GOOGLE_ADS_DEVELOPER_TOKEN', '');
   const adsAccountId = properties.ADS_ACCOUNT_ID || envAdsAccountId;
-  const devToken = properties.DEVELOPER_TOKEN || envDevToken;
 
   return {
     ADS_ACCOUNT_ID: adsAccountId,
-    DEVELOPER_TOKEN: devToken,
     GEMINI_API_KEY: properties.GEMINI_API_KEY,
     checked: true,
     adsAccountId: adsAccountId,
-    hasDeveloperToken: !!devToken,
-    hasEnvAdsCredentials: !!envAdsAccountId && !!envDevToken,
+    hasEnvAdsCredentials: !!envAdsAccountId,
   };
 }
 

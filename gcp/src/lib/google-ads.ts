@@ -17,7 +17,6 @@ import {GoogleAdsApi, enums, services} from 'google-ads-api';
 import {chunk, getEnvVar, sleep} from './utils';
 
 // Load credentials from environment variables
-const developerToken = getEnvVar('GOOGLE_ADS_DEVELOPER_TOKEN', '');
 const clientId = getEnvVar('GOOGLE_ADS_CLIENT_ID', '');
 const clientSecret = getEnvVar('GOOGLE_ADS_CLIENT_SECRET', '');
 const refreshToken = getEnvVar('GOOGLE_ADS_REFRESH_TOKEN', '');
@@ -97,7 +96,9 @@ async function getKeywordIdeas(
   const client = new GoogleAdsApi({
     client_id: clientId.trim(),
     client_secret: clientSecret.trim(),
-    developer_token: developerToken.trim(),
+    // Developer tokens were sunset on Sept 9, 2026 and are ignored by the API;
+    // google-ads-api v25 still requires the field in ClientOptions.
+    developer_token: '',
   });
 
   const customer = client.Customer({
@@ -105,7 +106,7 @@ async function getKeywordIdeas(
     refresh_token: refreshToken.trim(),
   });
 
-  // See `keyword_seed` in https://developers.google.com/google-ads/api/reference/rpc/v22/GenerateKeywordIdeasRequest
+  // See `keyword_seed` in https://developers.google.com/google-ads/api/reference/rpc/v25/GenerateKeywordIdeasRequest
   const MAX_NUMBER_OF_KEYWORD_SEED_IDEAS = 20;
 
   // If a URL is provided, we don't need to chunk the keywords as there are none,
@@ -305,13 +306,15 @@ export interface HistoricalMetrics {
 export async function getHistoricalMetrics(
   keywords: string[],
 ): Promise<HistoricalMetrics[]> {
-  // See `keywords[]` in https://developers.google.com/google-ads/api/reference/rpc/v22/GenerateKeywordHistoricalMetricsRequest
+  // See `keywords[]` in https://developers.google.com/google-ads/api/reference/rpc/v25/GenerateKeywordHistoricalMetricsRequest
   const MAX_KEYWORDS_PER_REQUEST = 10000;
 
   const client = new GoogleAdsApi({
     client_id: clientId.trim(),
     client_secret: clientSecret.trim(),
-    developer_token: developerToken.trim(),
+    // Developer tokens were sunset on Sept 9, 2026 and are ignored by the API;
+    // google-ads-api v25 still requires the field in ClientOptions.
+    developer_token: '',
   });
 
   const customer = client.Customer({
