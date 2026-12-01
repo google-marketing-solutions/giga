@@ -64,22 +64,29 @@ const monthsOfYear = [
   'NOVEMBER',
   'DECEMBER',
 ];
-const getMonth = (offset = 0) => {
-  const x = new Date();
-  x.setMonth(x.getMonth() + offset);
-  return enums.MonthOfYear[
-    monthsOfYear[x.getMonth()] as keyof typeof enums.MonthOfYear
+const toMonthOfYear = (date: Date) =>
+  enums.MonthOfYear[
+    monthsOfYear[date.getMonth()] as keyof typeof enums.MonthOfYear
   ];
-};
-const getYear = (offset = 0) => new Date().getFullYear() + offset;
 
-export const getHistoricalMetricsOptions = (lookbackYears: number) => ({
-  include_average_cpc: true,
-  year_month_range: {
-    start: {year: getYear(-lookbackYears), month: getMonth(-2)},
-    end: {year: getYear(), month: getMonth(-1)},
-  },
-});
+export const getHistoricalMetricsOptions = (
+  lookbackYears: number,
+  now: Date = new Date(),
+) => {
+  const start = new Date(
+    now.getFullYear() - lookbackYears,
+    now.getMonth() - 2,
+    1,
+  );
+  const end = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  return {
+    include_average_cpc: true,
+    year_month_range: {
+      start: {year: start.getFullYear(), month: toMonthOfYear(start)},
+      end: {year: end.getFullYear(), month: toMonthOfYear(end)},
+    },
+  };
+};
 
 /**
  * Generates keyword ideas based on a list of seed keywords.

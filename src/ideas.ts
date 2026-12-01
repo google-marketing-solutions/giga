@@ -71,26 +71,30 @@ const monthsOfYear = [
   'NOVEMBER',
   'DECEMBER',
 ];
-const getMonth = (offset = 0) => {
-  const x = new Date();
-  x.setMonth(x.getMonth() + offset);
-  return monthsOfYear[x.getMonth()];
+export const getHistoricalMetricsOptions = (
+  lookbackYears: number,
+  now: Date = new Date()
+) => {
+  const start = new Date(
+    now.getFullYear() - lookbackYears,
+    now.getMonth() - 2,
+    1
+  );
+  const end = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  return {
+    includeAverageCpc: true,
+    yearMonthRange: {
+      start: {
+        year: start.getFullYear(),
+        month: monthsOfYear[start.getMonth()],
+      },
+      end: {
+        year: end.getFullYear(),
+        month: monthsOfYear[end.getMonth()],
+      },
+    },
+  };
 };
-const getYear = (offset = 0) => new Date().getFullYear() + offset;
-
-export const getHistoricalMetricsOptions = lookbackYears => ({
-  includeAverageCpc: true,
-  yearMonthRange: {
-    start: {
-      year: getYear(-lookbackYears),
-      month: getMonth(-2),
-    },
-    end: {
-      year: getYear(),
-      month: getMonth(-1),
-    },
-  },
-});
 
 export function getHistoricalMetrics(
   keywords,
