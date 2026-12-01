@@ -86,8 +86,6 @@ const getAdsClient = (customerIdOverride?: string) => {
     customerIdOverride ||
     properties.ADS_ACCOUNT_ID ||
     getEnvVar('GOOGLE_ADS_CUSTOMER_ID', '');
-  // Read optional manager account ID so client accounts under an MCC work.
-  const loginCustomerId = getEnvVar('GOOGLE_ADS_LOGIN_CUSTOMER_ID', '');
 
   const client = new GoogleAdsApi({
     client_id: clientId.trim(),
@@ -97,10 +95,6 @@ const getAdsClient = (customerIdOverride?: string) => {
 
   return client.Customer({
     customer_id: customerId.trim().replace(/-/g, ''),
-    // Pass login_customer_id only when configured for MCC-managed accounts.
-    ...(loginCustomerId.trim()
-      ? {login_customer_id: loginCustomerId.trim().replace(/-/g, '')}
-      : {}),
     refresh_token: refreshToken.trim(),
   });
 };
