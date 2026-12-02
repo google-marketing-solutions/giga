@@ -64,15 +64,38 @@ const monthsOfYear = [
   'NOVEMBER',
   'DECEMBER',
 ];
+/**
+ * Converts a normalized Date's month to the Google Ads MonthOfYear enum.
+ * Keeps month lookup coupled to a Date instead of computing month and year
+ * offsets independently.
+ *
+ * @param date - The normalized date whose month should be converted.
+ * @returns The Google Ads API MonthOfYear enum value.
+ */
 const toMonthOfYear = (date: Date) =>
   enums.MonthOfYear[
     monthsOfYear[date.getMonth()] as keyof typeof enums.MonthOfYear
   ];
 
+/**
+ * Builds the historical metrics options payload with a consistent year/month
+ * range ending at the previous month and starting `lookbackYears` years and
+ * two months prior to `now`.
+ *
+ * @param lookbackYears - Number of years to look back for historical metrics.
+ * @param now - Reference date (defaults to current time; injectable for tests).
+ * @returns Historical metrics options with `include_average_cpc` and
+ *     `year_month_range`.
+ */
 export const getHistoricalMetricsOptions = (
   lookbackYears: number,
   now: Date = new Date(),
 ) => {
+  // Compute start and end as coupled Date objects from a single `now` Date
+  // (instead of separate year/month offset helpers) so that:
+  // - both bounds stay consistent across month/year boundaries
+  // - anchoring to day 1 prevents month-end overflow (e.g., Mar 31 -> Feb)
+  // - negative months roll back the year properly (e.g., Jan -> prior Dec)
   const start = new Date(
     now.getFullYear() - lookbackYears,
     now.getMonth() - 2,

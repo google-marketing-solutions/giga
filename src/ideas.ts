@@ -71,10 +71,25 @@ const monthsOfYear = [
   'NOVEMBER',
   'DECEMBER',
 ];
+/**
+ * Builds the historical metrics options payload with a consistent year/month
+ * range ending at the previous month and starting `lookbackYears` years and
+ * two months prior to `now`.
+ *
+ * @param lookbackYears - Number of years to look back for historical metrics.
+ * @param now - Reference date (defaults to current time; injectable for tests).
+ * @returns Historical metrics options with `includeAverageCpc` and
+ *     `yearMonthRange`.
+ */
 export const getHistoricalMetricsOptions = (
   lookbackYears: number,
   now: Date = new Date()
 ) => {
+  // Compute start and end as coupled Date objects from a single `now` Date
+  // (instead of separate year/month offset helpers) so that:
+  // - both bounds stay consistent across month/year boundaries
+  // - anchoring to day 1 prevents month-end overflow (e.g., Mar 31 -> Feb)
+  // - negative months roll back the year properly (e.g., Jan -> prior Dec)
   const start = new Date(
     now.getFullYear() - lookbackYears,
     now.getMonth() - 2,
