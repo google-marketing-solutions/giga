@@ -96,8 +96,9 @@ async function getKeywordIdeas(
   const client = new GoogleAdsApi({
     client_id: clientId.trim(),
     client_secret: clientSecret.trim(),
-    // Developer tokens were sunset on Sept 9, 2026 and are ignored by the API;
-    // google-ads-api v25 still requires the field in ClientOptions.
+    // Developer tokens were sunset on Sept 9, 2026 and are ignored by the API.
+    // google-ads-api@25.1.0 still requires developer_token: string in
+    // ClientOptions and sets callHeaders['developer-token'] unconditionally.
     developer_token: '',
   });
 
@@ -312,8 +313,9 @@ export async function getHistoricalMetrics(
   const client = new GoogleAdsApi({
     client_id: clientId.trim(),
     client_secret: clientSecret.trim(),
-    // Developer tokens were sunset on Sept 9, 2026 and are ignored by the API;
-    // google-ads-api v25 still requires the field in ClientOptions.
+    // Developer tokens were sunset on Sept 9, 2026 and are ignored by the API.
+    // google-ads-api@25.1.0 still requires developer_token: string in
+    // ClientOptions and sets callHeaders['developer-token'] unconditionally.
     developer_token: '',
   });
 

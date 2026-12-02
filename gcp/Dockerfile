@@ -21,7 +21,7 @@ WORKDIR /usr/src/app
 # Copy application dependency manifests to the container image.
 COPY package*.json ./
 
-RUN npm install
+RUN npm ci
 
 # Copy local code to the container image.
 COPY . .

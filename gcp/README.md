@@ -98,7 +98,7 @@ This project utilizes the following Google services:
 
 ## Prerequisites
 
-- **[Google Ads Account & Google Cloud Project with Google Ads API Access](https://developers.google.com/google-ads/api/docs/access-levels):** Your Google Cloud project must have the Google Ads API enabled with **"Explorer"**, **"Basic"**, or **"Standard"** access level ("Test Access" is not sufficient). Google Ads developer tokens were discontinued on September 9, 2026 and are no longer required.
+- **[Google Ads Account & Google Cloud Project with Google Ads API Access](https://developers.google.com/google-ads/api/docs/access-levels):** Your Google Cloud project must have the Google Ads API enabled with **"Basic"** or **"Standard"** access level (**"Test"** and **"Explorer"** access are not sufficient because Explorer access restricts Keyword Planner services; see [access levels](https://developers.google.com/google-ads/api/docs/access-levels) for details). Google Ads developer tokens were discontinued on September 9, 2026 and are no longer required.
 - Google Cloud Project with [Vertex AI](https://cloud.google.com/vertex-ai) enabled
 
 ## Get Started

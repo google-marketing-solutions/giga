@@ -17,9 +17,9 @@
 import { services } from 'google-ads-api';
 import { chunk, fetchJson, getScriptProperties } from './util';
 
-export const MAX_KEYWORDS_PER_REQUEST = 10000; // See https://developers.google.com/google-ads/api/rest/reference/rest/v15/customers/generateKeywordHistoricalMetrics for details
+export const MAX_KEYWORDS_PER_REQUEST = 10000; // See https://developers.google.com/google-ads/api/rest/reference/rest/v25/customers/generateKeywordHistoricalMetrics for details
 export const LOOKBACK_YEARS = 2;
-// https://developers.google.com/google-ads/api/rest/reference/rest/v18/customers/generateKeywordIdeas
+// https://developers.google.com/google-ads/api/rest/reference/rest/v25/customers/generateKeywordIdeas
 export const MAX_NUMBER_OF_KEYWORD_SEED_IDEAS = 20;
 
 export const getCustomerId = () => {

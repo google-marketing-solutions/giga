@@ -87,8 +87,9 @@ const getAdsClient = (customerIdOverride?: string) => {
   const client = new GoogleAdsApi({
     client_id: clientId.trim(),
     client_secret: clientSecret.trim(),
-    // Developer tokens were sunset on Sept 9, 2026 and are ignored by the API;
-    // google-ads-api v25 still requires the field in ClientOptions.
+    // Developer tokens were sunset on Sept 9, 2026 and are ignored by the API.
+    // google-ads-api@25.1.0 still requires developer_token: string in
+    // ClientOptions and sets callHeaders['developer-token'] unconditionally.
     developer_token: '',
   });
 
@@ -283,6 +284,12 @@ export async function getLocationById(id: string) {
   }
   return {id, name: `Location (${id})`};
 }
+const hasRequiredEnvAdsCredentials = () =>
+  !!getEnvVar('GOOGLE_ADS_CUSTOMER_ID', '') &&
+  !!getEnvVar('GOOGLE_ADS_CLIENT_ID', '') &&
+  !!getEnvVar('GOOGLE_ADS_CLIENT_SECRET', '') &&
+  !!getEnvVar('GOOGLE_ADS_REFRESH_TOKEN', '');
+
 export async function getScriptPropertiesConfiguration(
   localConfig?: Record<string, string>,
 ) {
@@ -301,7 +308,7 @@ export async function getScriptPropertiesConfiguration(
     GEMINI_API_KEY: properties.GEMINI_API_KEY,
     checked: true,
     adsAccountId: adsAccountId,
-    hasEnvAdsCredentials: !!envAdsAccountId,
+    hasEnvAdsCredentials: hasRequiredEnvAdsCredentials(),
   };
 }
 export async function setProperty(key: string, value: string) {
@@ -315,7 +322,7 @@ export async function setProperty(key: string, value: string) {
     GEMINI_API_KEY: properties.GEMINI_API_KEY,
     checked: true,
     adsAccountId: adsAccountId,
-    hasEnvAdsCredentials: !!envAdsAccountId,
+    hasEnvAdsCredentials: hasRequiredEnvAdsCredentials(),
   };
 }
 
