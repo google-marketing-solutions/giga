@@ -15,9 +15,10 @@ limitations under the License.
 
 'use server';
 
-import {GoogleAdsApi, common, services} from 'google-ads-api';
-import {getEnvVar} from '../../lib/utils';
+import {common, services} from 'google-ads-api';
+import {formatErrorMessage, getEnvVar} from '../../lib/utils';
 import {
+  createGoogleAdsCustomer,
   getHistoricalMetrics as googleAdsGetHistoricalMetrics,
   getKeywordIdeasFromSeed,
 } from '../../lib/google-ads';
@@ -84,18 +85,11 @@ const getAdsClient = (customerIdOverride?: string) => {
     properties.ADS_ACCOUNT_ID ||
     getEnvVar('GOOGLE_ADS_CUSTOMER_ID', '');
 
-  const client = new GoogleAdsApi({
-    client_id: clientId.trim(),
-    client_secret: clientSecret.trim(),
-    // Developer tokens were sunset on Sept 9, 2026 and are ignored by the API.
-    // google-ads-api@25.1.0 still requires developer_token: string in
-    // ClientOptions and sets callHeaders['developer-token'] unconditionally.
-    developer_token: '',
-  });
-
-  return client.Customer({
-    customer_id: customerId.trim().replace(/-/g, ''),
-    refresh_token: refreshToken.trim(),
+  return createGoogleAdsCustomer({
+    clientId,
+    clientSecret,
+    refreshToken,
+    customerId,
   });
 };
 
@@ -338,25 +332,30 @@ export async function generateKeywordIdeas(
         .split(' ,')
         .map(s => s.trim())
         .filter(Boolean);
-  const result = await getKeywordIdeasFromSeed(
-    keywordsArray,
-    limit || DEFAULT_KEYWORD_LIMIT,
-  );
+  try {
+    const result = await getKeywordIdeasFromSeed(
+      keywordsArray,
+      limit || DEFAULT_KEYWORD_LIMIT,
+    );
 
-  // Format exactly how GigaApp.tsx expects
-  return result.map(idea => ({
-    text: idea.text,
-    closeVariants: idea.closeVariants || [],
-    keywordIdeaMetrics: {
-      avgMonthlySearches: idea.avgMonthlySearches,
-      competition: idea.competition,
-      competitionIndex: idea.competitionIndex,
-      lowTopOfPageBidMicros: idea.lowTopOfPageBidMicros,
-      highTopOfPageBidMicros: idea.highTopOfPageBidMicros,
-      averageCpcMicros: idea.averageCpcMicros,
-      monthlySearchVolumes: idea.monthlySearchVolumes,
-    },
-  }));
+    // Format exactly how GigaApp.tsx expects
+    return result.map(idea => ({
+      text: idea.text,
+      closeVariants: idea.closeVariants || [],
+      keywordIdeaMetrics: {
+        avgMonthlySearches: idea.avgMonthlySearches,
+        competition: idea.competition,
+        competitionIndex: idea.competitionIndex,
+        lowTopOfPageBidMicros: idea.lowTopOfPageBidMicros,
+        highTopOfPageBidMicros: idea.highTopOfPageBidMicros,
+        averageCpcMicros: idea.averageCpcMicros,
+        monthlySearchVolumes: idea.monthlySearchVolumes,
+      },
+    }));
+  } catch (error: unknown) {
+    console.error('Error generating keyword ideas:', error);
+    throw new Error(formatErrorMessage(error));
+  }
 }
 
 export async function generateTrendsKeywords(
@@ -383,14 +382,19 @@ export async function generateTrendsKeywords(
 }
 
 export async function getHistoricalMetrics(keywords: string[]) {
-  const result = await googleAdsGetHistoricalMetrics(keywords);
-  return result.map(m => ({
-    text: m.text,
-    keywordMetrics: {
-      ...m.metrics,
-      monthlySearchVolumes: m.metrics.monthlySearchVolumes,
-    },
-  }));
+  try {
+    const result = await googleAdsGetHistoricalMetrics(keywords);
+    return result.map(m => ({
+      text: m.text,
+      keywordMetrics: {
+        ...m.metrics,
+        monthlySearchVolumes: m.metrics.monthlySearchVolumes,
+      },
+    }));
+  } catch (error: unknown) {
+    console.error('Error getting historical metrics:', error);
+    throw new Error(formatErrorMessage(error));
+  }
 }
 
 export async function getClusters(

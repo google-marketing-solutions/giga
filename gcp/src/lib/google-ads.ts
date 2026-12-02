@@ -13,7 +13,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-import {GoogleAdsApi, enums, services} from 'google-ads-api';
+import {Customer, GoogleAdsApi, enums, services} from 'google-ads-api';
 import {chunk, getEnvVar, sleep} from './utils';
 
 // Load credentials from environment variables
@@ -21,6 +21,82 @@ const clientId = getEnvVar('GOOGLE_ADS_CLIENT_ID', '');
 const clientSecret = getEnvVar('GOOGLE_ADS_CLIENT_SECRET', '');
 const refreshToken = getEnvVar('GOOGLE_ADS_REFRESH_TOKEN', '');
 const customerId = getEnvVar('GOOGLE_ADS_CUSTOMER_ID', '');
+
+/**
+ * Options for constructing a Google Ads API v25 customer client.
+ */
+export interface GoogleAdsCustomerConfig {
+  clientId: string;
+  clientSecret: string;
+  refreshToken: string;
+  customerId: string;
+  loginCustomerId?: string;
+}
+
+/**
+ * Creates a Google Ads API v25 `Customer` client that omits the empty
+ * `developer-token` header on outbound gRPC and REST requests.
+ *
+ * Developer tokens were sunset on September 9, 2026: the Google Ads API accepts
+ * requests when the `developer-token` header is omitted, but rejects an empty
+ * `developer-token: ""` header with `DEVELOPER_TOKEN_PARAMETER_MISSING`.
+ * Because `google-ads-api@25.1.0` still requires `developer_token: string` in
+ * `ClientOptions` and unconditionally assigns `callHeaders['developer-token']`,
+ * we wrap the instance's `callHeaders` getter to strip the empty header.
+ *
+ * @param options - OAuth credentials and customer identifiers.
+ * @returns A configured Google Ads API `Customer` instance.
+ */
+export function createGoogleAdsCustomer(
+  options: GoogleAdsCustomerConfig,
+): Customer {
+  const client = new GoogleAdsApi({
+    client_id: options.clientId.trim(),
+    client_secret: options.clientSecret.trim(),
+    developer_token: '',
+  });
+
+  const rawLoginCustomerId =
+    options.loginCustomerId ?? getEnvVar('GOOGLE_ADS_LOGIN_CUSTOMER_ID', '');
+  const normalizedLoginCustomerId = rawLoginCustomerId
+    .trim()
+    .replace(/-/g, '');
+  const customer = client.Customer({
+    customer_id: options.customerId.trim().replace(/-/g, ''),
+    refresh_token: options.refreshToken.trim(),
+    ...(normalizedLoginCustomerId
+      ? {login_customer_id: normalizedLoginCustomerId}
+      : {}),
+  });
+
+  // Walk the prototype chain to locate Service.prototype's `callHeaders`
+  // getter without coupling to inheritance depth or mutating global prototypes.
+  let proto: object | null = Object.getPrototypeOf(customer);
+  let callHeadersGetter: (() => Record<string, string>) | undefined;
+  while (proto) {
+    const descriptor = Object.getOwnPropertyDescriptor(proto, 'callHeaders');
+    if (descriptor?.get) {
+      callHeadersGetter = descriptor.get as () => Record<string, string>;
+      break;
+    }
+    proto = Object.getPrototypeOf(proto);
+  }
+
+  if (callHeadersGetter) {
+    Object.defineProperty(customer, 'callHeaders', {
+      configurable: true,
+      get(): Record<string, string> {
+        const headers = {...callHeadersGetter.call(customer)};
+        if (!headers['developer-token']) {
+          delete headers['developer-token'];
+        }
+        return headers;
+      },
+    });
+  }
+
+  return customer;
+}
 
 /**
  * Represents a keyword idea returned by the Google Ads API.
@@ -93,18 +169,12 @@ async function getKeywordIdeas(
   pageSize?: number,
 ): Promise<KeywordIdea[]> {
   const {keywords = [], url} = options;
-  const client = new GoogleAdsApi({
-    client_id: clientId.trim(),
-    client_secret: clientSecret.trim(),
-    // Developer tokens were sunset on Sept 9, 2026 and are ignored by the API.
-    // google-ads-api@25.1.0 still requires developer_token: string in
-    // ClientOptions and sets callHeaders['developer-token'] unconditionally.
-    developer_token: '',
-  });
-
-  const customer = client.Customer({
-    customer_id: customerId.trim(),
-    refresh_token: refreshToken.trim(),
+  const normalizedCustomerId = customerId.trim().replace(/-/g, '');
+  const customer = createGoogleAdsCustomer({
+    clientId,
+    clientSecret,
+    refreshToken,
+    customerId: normalizedCustomerId,
   });
 
   // See `keyword_seed` in https://developers.google.com/google-ads/api/reference/rpc/v25/GenerateKeywordIdeasRequest
@@ -136,7 +206,7 @@ async function getKeywordIdeas(
       }
 
       const requestPayload = {
-        customer_id: customerId,
+        customer_id: normalizedCustomerId,
         ...seedParams,
         ...(pageSize !== undefined && {page_size: pageSize}),
         keyword_plan_network: enums.KeywordPlanNetwork.GOOGLE_SEARCH,
@@ -310,18 +380,12 @@ export async function getHistoricalMetrics(
   // See `keywords[]` in https://developers.google.com/google-ads/api/reference/rpc/v25/GenerateKeywordHistoricalMetricsRequest
   const MAX_KEYWORDS_PER_REQUEST = 10000;
 
-  const client = new GoogleAdsApi({
-    client_id: clientId.trim(),
-    client_secret: clientSecret.trim(),
-    // Developer tokens were sunset on Sept 9, 2026 and are ignored by the API.
-    // google-ads-api@25.1.0 still requires developer_token: string in
-    // ClientOptions and sets callHeaders['developer-token'] unconditionally.
-    developer_token: '',
-  });
-
-  const customer = client.Customer({
-    customer_id: customerId.trim(),
-    refresh_token: refreshToken.trim(),
+  const normalizedCustomerId = customerId.trim().replace(/-/g, '');
+  const customer = createGoogleAdsCustomer({
+    clientId,
+    clientSecret,
+    refreshToken,
+    customerId: normalizedCustomerId,
   });
 
   const chunks = chunk(keywords, MAX_KEYWORDS_PER_REQUEST);
@@ -333,7 +397,7 @@ export async function getHistoricalMetrics(
       }
 
       const payload = new services.GenerateKeywordHistoricalMetricsRequest({
-        customer_id: customerId,
+        customer_id: normalizedCustomerId,
         keywords: chunkedKeywords,
         include_adult_keywords: false,
         keyword_plan_network: enums.KeywordPlanNetwork.GOOGLE_SEARCH,
