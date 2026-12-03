@@ -209,16 +209,16 @@ const DEFAULT_THINKING_LEVEL: ThinkingLevel = 'LOW';
 const LEGACY_THINKING_BUDGET = 1024;
 // Matches Gemini 3.x and newer model IDs (e.g. gemini-3.8-flash,
 // gemini-3.1-pro-preview).
-const GEMINI_THINKING_LEVEL_MODEL_REGEX = /^gemini-([3-9]|\d{2,})[.-]/;
+const GEMINI_THINKING_LEVEL_MODEL_REGEX = /^gemini-([3-9]|\d{2,})[.-]/i;
 
 /**
  * Returns the model-appropriate thinkingConfig for Vertex AI generateContent.
  * Gemini 3+ models (including gemini-3.8-flash) use thinkingLevel instead of
- * the deprecated thinkingBudget (which causes 400 INVALID_ARGUMENT errors),
- * while Gemini 2.5 models still require thinkingBudget.
+ * the deprecated thinkingBudget, while Gemini 2.5 models still require
+ * thinkingBudget.
  */
-const getThinkingConfig = (modelId: string): ThinkingConfig =>
-  GEMINI_THINKING_LEVEL_MODEL_REGEX.test(modelId ?? '')
+export const getThinkingConfig = (modelId?: string): ThinkingConfig =>
+  GEMINI_THINKING_LEVEL_MODEL_REGEX.test((modelId ?? '').trim())
     ? { thinkingLevel: DEFAULT_THINKING_LEVEL }
     : { thinkingBudget: LEGACY_THINKING_BUDGET };
 
