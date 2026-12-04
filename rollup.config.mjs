@@ -22,29 +22,48 @@ import prettier from 'rollup-plugin-prettier';
 import typescript from 'rollup-plugin-typescript2';
 import { fileURLToPath } from 'url';
 
-export default {
-  input: 'build/src/index.js',
-  output: {
-    dir: 'dist',
-    format: 'esm',
-  },
-  plugins: [
-    resolve({
-      browser: true,
-      preferBuiltins: false,
-    }),
-    commonjs(),
-    json(),
-    cleanup({ comments: 'none', extensions: ['.js'] }),
-    license({
-      banner: {
-        content: {
-          file: fileURLToPath(new URL('license-header.txt', import.meta.url)),
+export default [
+  {
+    input: 'build/src/index.js',
+    output: {
+      dir: 'dist',
+      format: 'esm',
+    },
+    plugins: [
+      resolve({
+        browser: true,
+        preferBuiltins: false,
+      }),
+      commonjs(),
+      json(),
+      cleanup({ comments: 'none', extensions: ['.js'] }),
+      license({
+        banner: {
+          content: {
+            file: fileURLToPath(new URL('license-header.txt', import.meta.url)),
+          },
         },
-      },
-    }),
-    typescript(),
-    prettier({ parser: 'typescript' }),
-  ],
-  context: 'this',
-};
+      }),
+      typescript(),
+      prettier({ parser: 'typescript' }),
+    ],
+    context: 'this',
+  },
+  {
+    input: 'build/gcp/src/lib/metrics.js',
+    output: {
+      file: 'dist/metrics.html',
+      format: 'iife',
+      name: 'GigaMetrics',
+      banner: '<script>',
+      footer: 'Object.assign(window, GigaMetrics);\n</script>',
+    },
+    plugins: [
+      resolve({
+        browser: true,
+        preferBuiltins: false,
+      }),
+      cleanup({ comments: 'none', extensions: ['.js'] }),
+    ],
+  },
+];

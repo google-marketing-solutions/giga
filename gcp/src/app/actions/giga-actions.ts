@@ -25,6 +25,8 @@ import {geminiRequest} from './gemini';
 import {
   calculateKeywordGrowth,
   calculateGrowthMetrics,
+  compareGrowthValues,
+  formatGrowthMetric,
 } from '../../lib/metrics';
 import {
   getInsightsPrompt,
@@ -484,6 +486,8 @@ export async function getClusters(
       growthLatestVsAvg: growthMetrics.latest_vs_avg,
       growthLatestVsMax: growthMetrics.latest_vs_max,
       growthThreeMonthsVsAvg: growthMetrics.three_months_vs_avg,
+      isNew: growthMetrics.isNew,
+      isNewByMetric: growthMetrics.isNewByMetric,
     };
   });
 }
@@ -655,11 +659,14 @@ export async function getCampaigns(
   config: Record<string, unknown>,
 ) {
   const relevantIdeasList = calculateKeywordGrowth(ideas, growthMetric);
-  const sortedIdeas = relevantIdeasList
-    .sort((a, b) => b[1] - a[1])
+  const sortedIdeas = [...relevantIdeasList]
+    .sort((a, b) => compareGrowthValues(a[1], a[2], b[1], b[2], 'descending'))
     .slice(0, 100);
   const keywordsStr = sortedIdeas
-    .map(row => `${row[0]} (${(row[1] * 100).toFixed(0)}% ${growthMetric})`)
+    .map(
+      ([idea, growth, isNew]) =>
+        `${idea} (${formatGrowthMetric(growth, isNew, {emptyLabel: 'N/A'})} ${growthMetric})`,
+    )
     .join(', ');
 
   let prompt = `You are an expert Google Ads copywriter. Create a Google Ads Search campaign structure based on the following top keywords and their growth:
