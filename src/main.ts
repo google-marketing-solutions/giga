@@ -14,6 +14,12 @@
  * limitations under the License.
  */
 
+import {
+  calculateGrowthMetrics,
+  calculateKeywordGrowth,
+  formatGrowthMetric,
+  parseMonthlySearchVolumes,
+} from '../gcp/src/lib/metrics';
 import { getLocationId } from './geo';
 import { generateKeywordIdeas } from './ideas';
 import { getInsightsPrompt, INSIGHTS_CHAT_PROMPT } from './prompt';
@@ -82,76 +88,13 @@ export const getIdeas = (
  * Calculates the year-over-year (YoY) growth rate for a list of search volumes.
  *
  * @param searchVolumes - An array of search volumes.
- * @returns The YoY growth rate as a decimal.
+ * @returns The YoY growth rate as a decimal, or null if undefined.
  */
-export const getYoYGrowth = (searchVolumes: number[]) => {
-  const latestVolume = searchVolumes[searchVolumes.length - 1];
-  const previousYearVolume = searchVolumes[searchVolumes.length - 13];
-  return latestVolume / previousYearVolume - 1;
+export const getYoYGrowth = (searchVolumes: number[]): number | null => {
+  return calculateGrowthMetrics(searchVolumes).yoy;
 };
 
-/**
- * Calculates various growth metrics for a list of search volumes.
- *
- * @param searchVolumes - An array of search volumes.
- * @returns An object containing various growth metrics.
- */
-export const calculateGrowthMetrics = (searchVolumes: number[]) => {
-  const latest = searchVolumes[searchVolumes.length - 1] || 0;
-  const prevMonth = searchVolumes[searchVolumes.length - 2] || 0;
-  const prevYear = searchVolumes[searchVolumes.length - 13] || 0;
-
-  const yoy = prevYear !== 0 ? (latest - prevYear) / prevYear : 0;
-  const mom = prevMonth !== 0 ? (latest - prevMonth) / prevMonth : 0;
-
-  const totalSum = searchVolumes.reduce((a, b) => a + b, 0);
-  const avg = searchVolumes.length > 0 ? totalSum / searchVolumes.length : 0;
-  const latest_vs_avg = avg !== 0 ? (latest - avg) / avg : 0;
-
-  const historyWithoutLatest = searchVolumes.slice(0, -1);
-  const max =
-    historyWithoutLatest.length > 0 ? Math.max(...historyWithoutLatest) : 0;
-  const latest_vs_max = max !== 0 ? (latest - max) / max : 0;
-
-  const last3Months = searchVolumes.slice(-3);
-  const prevMonths = searchVolumes.slice(-24, -3);
-  const avgLast3 =
-    last3Months.length > 0
-      ? last3Months.reduce((a, b) => a + b, 0) / last3Months.length
-      : 0;
-  const avgPrev =
-    prevMonths.length > 0
-      ? prevMonths.reduce((a, b) => a + b, 0) / prevMonths.length
-      : 0;
-  const three_months_vs_avg =
-    avgPrev !== 0 ? (avgLast3 - avgPrev) / avgPrev : 0;
-
-  return {
-    yoy,
-    mom,
-    latest_vs_avg,
-    latest_vs_max,
-    three_months_vs_avg,
-  };
-};
-
-/**
- * Calculates the growth metric for each keyword idea.
- *
- * @param ideas - A record mapping keyword text to search volume history.
- * @param growthMetric - The specific growth metric to extract (default: 'three_months_vs_avg').
- * @returns A list of tuples containing the keyword and its calculated growth metric.
- */
-export const calculateKeywordGrowth = (
-  ideas: Record<string, number[]>,
-  growthMetric = 'three_months_vs_avg'
-): [string, number][] => {
-  return Object.entries(ideas).map(([idea, searchVolume]) => {
-    const history = searchVolume as number[];
-    const metrics = calculateGrowthMetrics(history);
-    return [idea, metrics[growthMetric] || 0];
-  });
-};
+export { calculateGrowthMetrics, calculateKeywordGrowth };
 
 /**
  * Removes markdown code block ticks (```html ... ```) from a string.
@@ -236,20 +179,15 @@ export const getInsights = async (
  * @param res - The keyword idea result.
  * @returns The search volume row.
  */
-const getSearchVolumeRow = res => {
-  const volumes = res.keywordIdeaMetrics.monthlySearchVolumes.map(
-    m => m.monthlySearches
+export const getSearchVolumeRow = res => {
+  const monthlySearchVolumes =
+    res.keywordIdeaMetrics?.monthlySearchVolumes || [];
+  const rawVolumes = monthlySearchVolumes.map(m => m?.monthlySearches);
+  const metrics = calculateGrowthMetrics(
+    parseMonthlySearchVolumes(monthlySearchVolumes)
   );
 
-  const latestVolume = volumes[volumes.length - 1];
-  const previousMonthVolume = volumes[volumes.length - 2];
-  const previousYearVolume = volumes[volumes.length - 13];
-
-  return [
-    latestVolume / previousMonthVolume - 1,
-    latestVolume / previousYearVolume - 1,
-    ...volumes,
-  ];
+  return [metrics.mom, metrics.yoy, ...rawVolumes];
 };
 
 /**
@@ -348,6 +286,8 @@ export const getClusters = (
     cluster.growthLatestVsMax = metrics.latest_vs_max;
 
     cluster.growthThreeMonthsVsAvg = metrics.three_months_vs_avg;
+    cluster.isNew = metrics.isNew;
+    cluster.isNewByMetric = metrics.isNewByMetric;
 
     return cluster;
   });
@@ -393,7 +333,10 @@ export const getCampaigns = (
 
   // Format relevantIdeas for the prompt
   const ideasString = relevantIdeas
-    .map(([idea, growth]) => `- ${idea}: ${(growth * 100).toFixed(0)}%`)
+    .map(
+      ([idea, growth, isNew]) =>
+        `- ${idea}: ${formatGrowthMetric(growth, isNew, { emptyLabel: 'N/A' })}`
+    )
     .join('\n');
   const prompt = ` I am a SEA manager working for ${brandName} and I want to create new Google Ads search campaigns based on the following input.
   Based on the provided keywords and their growth metrics, generate ready-to-use text ad campaigns. Group related keywords into campaigns and focus on high-growth keywords.

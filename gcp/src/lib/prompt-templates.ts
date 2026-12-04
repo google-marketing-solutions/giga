@@ -13,6 +13,8 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
+import {formatGrowthMetric, KeywordGrowthRow} from './metrics';
+
 export const INSIGHTS_CHAT_PROMPT = `\nIMPORTANT:
 * Context: Respond to the user message using the existing conversation history.
 * Formatting: Use standard HTML tags for rich text (such as p, strong, ul, li), no raw Markdown.
@@ -22,17 +24,18 @@ export const INSIGHTS_CHAT_PROMPT = `\nIMPORTANT:
 * Images: If the user asks for an image, generate highly detailed visual descriptions/prompts for an image generation model and put them in the 'image_prompts' array. DO NOT reply saying you cannot generate images.`;
 
 export const getInsightsPrompt = (
-  ideaRows: [string, number][],
+  ideaRows: ReadonlyArray<KeywordGrowthRow | [string, number | null]>,
   keywords: string[],
   metricName: string,
   language = 'English',
   specificQuestion?: string,
 ) => {
   const data = ideaRows.map(row => {
-    return `${row[0]}, ${(row[1] * 100).toFixed(0)}%`;
+    const [keyword, growth, isNew = false] = row;
+    return `${keyword}, ${formatGrowthMetric(growth, isNew, {emptyLabel: 'N/A'})}`;
   });
 
-  let instruction = `You are a marketing and strategy analyst and you want to find interesting insights based on the topic(s) [${keywords.join(', ')}] related list provided in the <DATA> section. Cluster this comma-separated list of search terms and ${metricName} search growth and identify overall trends. Also, consider the list is sorted descending by growth rate.`;
+  let instruction = `You are a marketing and strategy analyst and you want to find interesting insights based on the topic(s) [${keywords.join(', ')}] related list provided in the <DATA> section. Cluster this comma-separated list of search terms and ${metricName} search growth and identify overall trends. Also, consider the list is sorted descending by growth rate. Terms labeled "New" had zero search volume in the baseline period and now show emerging demand.`;
 
   const formatInstruction = `
   Format your response as a JSON object with the following structure:
