@@ -90,7 +90,7 @@ This project utilizes the following Google services:
 
 ## Prerequisites
 
-- **Google Ads Account with a Developer Token:** The developer token needs **"Basic"** or **"Standard"** access level ("Test Account Access" is not sufficient, see [access levels](https://developers.google.com/google-ads/api/docs/access-levels) for details). Additionally, it requires the **"Permissible Use"** for **"Researching keywords and recommendations"** (see [permissible use](https://developers.google.com/google-ads/api/docs/api-policy/access-levels#permissible-use) for details).
+- **Google Ads Account & Google Cloud Project with Google Ads API Access:** Enable the [Google Ads API](https://console.cloud.google.com/apis/library/googleads.googleapis.com) in your Google Cloud project and ensure your project has **"Basic"** or **"Standard"** access level (**"Test"** and **"Explorer"** access are not sufficient because Explorer access restricts Keyword Planner services; see [access levels](https://developers.google.com/google-ads/api/docs/access-levels) for details). Google Ads developer tokens were discontinued on September 9, 2026 and are no longer required.
 - Google Cloud Project with [Vertex AI](https://cloud.google.com/vertex-ai) enabled
 - Google Workspace (to run [Google Apps Script](https://developers.google.com/apps-script))
 
@@ -115,13 +115,9 @@ To get started with GIGA:
    The user set in "Execute as" needs at least the Vertex AI User ([roles/aiplatform.user](https://docs.cloud.google.com/vertex-ai/docs/general/access-control#aiplatform.user)) IAM role as well as [read access](https://support.google.com/google-ads/answer/9978556) to the associated Google Ads Account.
 
 1. Setup
-   When you run the application the first time, it'll automatically show the settings screen where you need to specify your Google Ads account Id and the corresponding developer token.
+   When you run the application the first time, it'll automatically show the settings screen where you need to specify your Google Ads Account ID.
 
    <img src="assets/setup.png" alt="Setup" width="400"/>
-
-   Please note the following:
-
-- A Google Cloud project can be associated with only one developer token (see [this](https://developers.google.com/google-ads/api/docs/get-started/common-errors) for details).
 
 ## Contribution (Deploying the solution locally)
 
@@ -160,6 +156,5 @@ To test your web app, you can also use Apps Script [test deployments](https://de
 
 If you encounter issues, please verify the following:
 
-- **[Developer Token Access](https://developers.google.com/google-ads/api/docs/access-levels):** Ensure your developer token has at least **"Basic"** or **"Standard"** access level. Test account access is insufficient.
-- **[GCP Project Binding](https://developers.google.com/google-ads/api/docs/get-started/common-errors):** Remember that a Google Cloud Project is permanently associated with the first developer token used. Ensure you haven't previously used a different token with this project.
+- **[Google Ads API Access Level](https://developers.google.com/google-ads/api/docs/access-levels):** Ensure your linked Google Cloud project has the Google Ads API enabled and **"Basic"** or **"Standard"** access level in Google Cloud Console. Both Test and Explorer access are insufficient for Keyword Planner services.
 - **Connection Test:** To verify your access to Vertex AI and the Google Ads API, you can make a copy of this [Test Spreadsheet](https://docs.google.com/spreadsheets/d/1ZUR1XxyCA48YhULFYUBOb86CMcgavD6boO5kNtb-kXk/view) and run the included tests.
