@@ -25,6 +25,7 @@ import {geminiRequest} from './gemini';
 import {
   calculateKeywordGrowth,
   calculateGrowthMetrics,
+  compareGrowthValues,
   formatGrowthMetric,
 } from '../../lib/metrics';
 import {
@@ -658,7 +659,9 @@ export async function getCampaigns(
   config: Record<string, unknown>,
 ) {
   const relevantIdeasList = calculateKeywordGrowth(ideas, growthMetric);
-  const sortedIdeas = relevantIdeasList.slice(0, 100);
+  const sortedIdeas = [...relevantIdeasList]
+    .sort((a, b) => compareGrowthValues(a[1], a[2], b[1], b[2], 'descending'))
+    .slice(0, 100);
   const keywordsStr = sortedIdeas
     .map(
       ([idea, growth, isNew]) =>
