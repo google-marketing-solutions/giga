@@ -71,6 +71,23 @@ export interface AdSuggestion {
  */
 const DEFAULT_KEYWORD_LIMIT = 5000;
 
+const DEFAULT_MODEL_ID = 'gemini-3.1-pro-preview';
+
+/**
+ * Resolves the model ID for exploration actions, falling back from
+ * `explorationModelId` to `modelId` (set by the Exploration & Campaign Model
+ * setting) and finally to `DEFAULT_MODEL_ID`.
+ */
+function resolveExplorationModel(config?: Record<string, unknown>): string {
+  for (const key of ['explorationModelId', 'modelId'] as const) {
+    const value = config?.[key];
+    if (typeof value === 'string' && value.trim()) {
+      return value.trim();
+    }
+  }
+  return DEFAULT_MODEL_ID;
+}
+
 const properties: Record<string, string> = {
   ADS_ACCOUNT_ID: '',
   GEMINI_API_KEY: '',
@@ -132,7 +149,7 @@ If you cannot confidently find a match, return null or empty values.`;
     required: ['id', 'name'],
   };
   const geminiConfig = {
-    model: (config?.explorationModelId as string) || 'gemini-3.1-pro-preview',
+    model: resolveExplorationModel(config),
     location: (config?.location as string) || 'global',
     responseMimeType: 'application/json',
   };
@@ -218,7 +235,7 @@ If you cannot confidently find a match, return null or empty values.`;
     required: ['id', 'name'],
   };
   const geminiConfig = {
-    model: (config?.explorationModelId as string) || 'gemini-3.1-pro-preview',
+    model: resolveExplorationModel(config),
     location: (config?.location as string) || 'global',
     responseMimeType: 'application/json',
   };
@@ -369,7 +386,7 @@ export async function generateTrendsKeywords(
   const finalPrompt = `${prompt}\nKeywords:\n${seedsStr}`;
   const responseSchema = {type: 'array', items: {type: 'string'}};
   const geminiConfig = {
-    model: (config?.explorationModelId as string) || 'gemini-3.1-pro-preview',
+    model: resolveExplorationModel(config),
     location: (config?.location as string) || 'global',
     responseMimeType: 'application/json',
   };
@@ -418,7 +435,7 @@ export async function getClusters(
     },
   };
   const geminiConfig = {
-    model: (config?.explorationModelId as string) || 'gemini-3.1-pro-preview',
+    model: resolveExplorationModel(config),
     location: (config?.location as string) || 'global',
     responseMimeType: 'application/json',
   };
