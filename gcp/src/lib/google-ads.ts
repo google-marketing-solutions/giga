@@ -64,22 +64,52 @@ const monthsOfYear = [
   'NOVEMBER',
   'DECEMBER',
 ];
-const getMonth = (offset = 0) => {
-  const x = new Date();
-  x.setMonth(x.getMonth() + offset);
-  return enums.MonthOfYear[
-    monthsOfYear[x.getMonth()] as keyof typeof enums.MonthOfYear
+/**
+ * Converts a normalized Date's month to the Google Ads MonthOfYear enum.
+ * Keeps month lookup coupled to a Date instead of computing month and year
+ * offsets independently.
+ *
+ * @param date - The normalized date whose month should be converted.
+ * @returns The Google Ads API MonthOfYear enum value.
+ */
+const toMonthOfYear = (date: Date) =>
+  enums.MonthOfYear[
+    monthsOfYear[date.getMonth()] as keyof typeof enums.MonthOfYear
   ];
-};
-const getYear = (offset = 0) => new Date().getFullYear() + offset;
 
-export const getHistoricalMetricsOptions = (lookbackYears: number) => ({
-  include_average_cpc: true,
-  year_month_range: {
-    start: {year: getYear(-lookbackYears), month: getMonth(-2)},
-    end: {year: getYear(), month: getMonth(-1)},
-  },
-});
+/**
+ * Builds the historical metrics options payload with a consistent year/month
+ * range ending at the previous month and starting `lookbackYears` years and
+ * two months prior to `now`.
+ *
+ * @param lookbackYears - Number of years to look back for historical metrics.
+ * @param now - Reference date (defaults to current time; injectable for tests).
+ * @returns Historical metrics options with `include_average_cpc` and
+ *     `year_month_range`.
+ */
+export const getHistoricalMetricsOptions = (
+  lookbackYears: number,
+  now: Date = new Date(),
+) => {
+  // Compute start and end as coupled Date objects from a single `now` Date
+  // (instead of separate year/month offset helpers) so that:
+  // - both bounds stay consistent across month/year boundaries
+  // - anchoring to day 1 prevents month-end overflow (e.g., Mar 31 -> Feb)
+  // - negative months roll back the year properly (e.g., Jan -> prior Dec)
+  const start = new Date(
+    now.getFullYear() - lookbackYears,
+    now.getMonth() - 2,
+    1,
+  );
+  const end = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  return {
+    include_average_cpc: true,
+    year_month_range: {
+      start: {year: start.getFullYear(), month: toMonthOfYear(start)},
+      end: {year: end.getFullYear(), month: toMonthOfYear(end)},
+    },
+  };
+};
 
 /**
  * Generates keyword ideas based on a list of seed keywords.
