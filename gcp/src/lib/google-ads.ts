@@ -37,12 +37,25 @@ export interface GoogleAdsCustomerConfig {
  * Creates a Google Ads API v25 `Customer` client that omits the empty
  * `developer-token` header on outbound gRPC and REST requests.
  *
- * Developer tokens were sunset on September 9, 2026: the Google Ads API accepts
- * requests when the `developer-token` header is omitted, but rejects an empty
- * `developer-token: ""` header with `DEVELOPER_TOKEN_PARAMETER_MISSING`.
- * Because `google-ads-api@25.1.0` still requires `developer_token: string` in
- * `ClientOptions` and unconditionally assigns `callHeaders['developer-token']`,
- * we wrap the instance's `callHeaders` getter to strip the empty header.
+ * Developer tokens were sunset on September 9, 2026:
+ * - Policy & migration guide:
+ *   https://developers.google.com/google-ads/api/docs/api-policy/developer-token
+ * - Announcement blog post:
+ *   https://developers.google.com/ads/blog/posts/2026/09/new-onboarding-experience-for-google-ads-api
+ *
+ * While the API accepts requests when the `developer-token` header is omitted,
+ * sending an empty `developer-token: ""` header is rejected with
+ * `DEVELOPER_TOKEN_PARAMETER_MISSING`. Because `google-ads-api@25.1.0` still
+ * requires `developer_token: string` in `ClientOptions` and unconditionally
+ * assigns `callHeaders['developer-token']`, we wrap the instance's
+ * `callHeaders` getter to strip the empty header.
+ *
+ * Upstream tracking:
+ * - https://github.com/Opteo/google-ads-api/pull/550
+ * - https://github.com/Opteo/google-ads-api/issues/553
+ * - Fixed in `google-ads-api@26.1.0` (breaking ESM + API v26.1 release):
+ *   https://github.com/Opteo/google-ads-api/pull/555
+ * Remove this workaround once GIGA upgrades to `google-ads-api@26.1.0`+.
  *
  * @param options - OAuth credentials and customer identifiers.
  * @returns A configured Google Ads API `Customer` instance.
@@ -82,18 +95,23 @@ export function createGoogleAdsCustomer(
     proto = Object.getPrototypeOf(proto);
   }
 
-  if (callHeadersGetter) {
-    Object.defineProperty(customer, 'callHeaders', {
-      configurable: true,
-      get(): Record<string, string> {
-        const headers = {...callHeadersGetter.call(customer)};
-        if (!headers['developer-token']) {
-          delete headers['developer-token'];
-        }
-        return headers;
-      },
-    });
+  if (!callHeadersGetter) {
+    throw new Error(
+      'Unable to locate Service.prototype.callHeaders getter on google-ads-api Customer instance; verify google-ads-api version compatibility.',
+    );
   }
+
+  const originalCallHeadersGetter = callHeadersGetter;
+  Object.defineProperty(customer, 'callHeaders', {
+    configurable: true,
+    get(): Record<string, string> {
+      const headers = {...originalCallHeadersGetter.call(customer)};
+      if (!headers['developer-token']) {
+        delete headers['developer-token'];
+      }
+      return headers;
+    },
+  });
 
   return customer;
 }

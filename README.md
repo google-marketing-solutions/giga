@@ -24,6 +24,7 @@ limitations under the License.
 
 ## Latest Updates
 
+- **December 2026:** Upgraded to Google Ads API v25 and removed developer token requirements following the [September 9, 2026 developer token sunset](https://developers.google.com/google-ads/api/docs/api-policy/developer-token) ([announcement](https://developers.google.com/ads/blog/posts/2026/09/new-onboarding-experience-for-google-ads-api)). Existing Apps Script deployments can safely delete the now-unused `DEVELOPER_TOKEN` script property (and Cloud Run deployments can remove `GOOGLE_ADS_DEVELOPER_TOKEN`).
 - **May 2026:** Support deployment on Google Cloud Run (see [Cloud Run Deployment Guide](gcp/README.md)).
 - **April 2026:** Account ID selector for Google Ads Manager accounts and added multi-select growth metrics.
 - **March 2026:**
@@ -90,7 +91,7 @@ This project utilizes the following Google services:
 
 ## Prerequisites
 
-- **Google Ads Account & Google Cloud Project with Google Ads API Access:** Enable the [Google Ads API](https://console.cloud.google.com/apis/library/googleads.googleapis.com) in your Google Cloud project and ensure your project has **"Basic"** or **"Standard"** access level (**"Test"** and **"Explorer"** access are not sufficient because Explorer access restricts Keyword Planner services; see [access levels](https://developers.google.com/google-ads/api/docs/access-levels) for details). Google Ads developer tokens were discontinued on September 9, 2026 and are no longer required.
+- **Google Ads Account & Google Cloud Project with Google Ads API Access:** Enable the [Google Ads API](https://console.cloud.google.com/apis/library/googleads.googleapis.com) in your Google Cloud project and ensure your project has **"Basic"** or **"Standard"** access level (**"Test"** and **"Explorer"** access are not sufficient because Explorer access restricts Keyword Planner services; see [access levels](https://developers.google.com/google-ads/api/docs/access-levels) for details). Google Ads developer tokens were [discontinued on September 9, 2026](https://developers.google.com/google-ads/api/docs/api-policy/developer-token) ([announcement](https://developers.google.com/ads/blog/posts/2026/09/new-onboarding-experience-for-google-ads-api)) and are no longer required.
 - Google Cloud Project with [Vertex AI](https://cloud.google.com/vertex-ai) enabled
 - Google Workspace (to run [Google Apps Script](https://developers.google.com/apps-script))
 

@@ -48,7 +48,7 @@
     "@rollup/plugin-commonjs": "^29.0.0",
     "@rollup/plugin-json": "^6.1.0",
     "@rollup/plugin-node-resolve": "^15.2.3",
-    "google-ads-api": "^25.1.0"
+    "google-ads-api": "25.1.0"
   },
   "overrides": {
     "diff": "^8.0.4",
