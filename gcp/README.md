@@ -32,6 +32,7 @@ limitations under the License.
 
 ## Latest Updates
 
+- **December 2026:** Upgraded to Google Ads API v25 (`google-ads-api@25.1.0`) and removed developer token requirements following the [September 9, 2026 developer token sunset](https://developers.google.com/google-ads/api/docs/api-policy/developer-token) ([announcement](https://developers.google.com/ads/blog/posts/2026/09/new-onboarding-experience-for-google-ads-api)). Existing Cloud Run deployments can safely remove the now-unused `GOOGLE_ADS_DEVELOPER_TOKEN` environment variable.
 - **May 2026:** Initial version of GIGA on Google Cloud Run.
 - **April 2026:** Account ID selector for Google Ads Manager accounts and added multi-select growth metrics.
 - **March 2026:**
@@ -98,20 +99,18 @@ This project utilizes the following Google services:
 
 ## Prerequisites
 
-- **[Google Ads Account with a Developer Token](https://developers.google.com/google-ads/api/docs/access-levels):** The developer token needs **"Basic"** or **"Standard"** access level ("Test Account Access" is not sufficient). Additionally, it requires the **"Permissible Use"** for **"Researching keywords and recommendations"** (see [permissible use](https://developers.google.com/google-ads/api/docs/api-policy/access-levels#permissible-use) for details).
+- **[Google Ads Account & Google Cloud Project with Google Ads API Access](https://developers.google.com/google-ads/api/docs/access-levels):** Your Google Cloud project must have the Google Ads API enabled with **"Basic"** or **"Standard"** access level (**"Test"** and **"Explorer"** access are not sufficient because Explorer access restricts Keyword Planner services; see [access levels](https://developers.google.com/google-ads/api/docs/access-levels) for details). Google Ads developer tokens were [discontinued on September 9, 2026](https://developers.google.com/google-ads/api/docs/api-policy/developer-token) ([announcement](https://developers.google.com/ads/blog/posts/2026/09/new-onboarding-experience-for-google-ads-api)) and are no longer required.
 - Google Cloud Project with [Vertex AI](https://cloud.google.com/vertex-ai) enabled
 
 ## Get Started
 
 To get started with GIGA, clone the repository and copy `configuration.env.template` to `configuration.env` and add all necessary information.
 
+If you access a client Google Ads account (`GOOGLE_ADS_CUSTOMER_ID`) through a Google Ads Manager (MCC) account, uncomment and set the optional `GOOGLE_ADS_LOGIN_CUSTOMER_ID` variable in `configuration.env` to your manager account ID.
+
 ### Obtaining a Google Ads Refresh Token
 
-You will need a Google Ads Developer Token to access and use the Google Ads Agent that is part of GIGA. Currently, once a developer token is associated with a specific GCP project, neither the token nor the project can be changed. As such, your team members who use *different* developer tokens must also use different OAuth Clients created in separate GCP projects for accessing the agent. This does not affect shared BigQuery data or other GCP resources.
-
-First navigate to your desired project in GCP, enable the [Google Ads API](https://console.cloud.google.com/apis/library/googleads.googleapis.com) then follow the steps below.
-
-> Note: This process assumes you are already in a possesion of a Google Ads Developer Token. If not, please follow the instructions at https://developers.google.com/google-ads/api/docs/api-policy/developer-token#new-token to obtain a new one.
+Google Ads API access levels are managed directly on your Google Cloud project (developer tokens are no longer required). First navigate to your desired project in GCP, enable the [Google Ads API](https://console.cloud.google.com/apis/library/googleads.googleapis.com) (and confirm production API access in the Google Ads API Overview page in Cloud Console), then follow the steps below.
 
 #### Step 1: Configure OAuth Consent Screen
 

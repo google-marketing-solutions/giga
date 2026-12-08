@@ -17,24 +17,22 @@
 import { services } from 'google-ads-api';
 import { chunk, fetchJson, getScriptProperties } from './util';
 
-export const MAX_KEYWORDS_PER_REQUEST = 10000; // See https://developers.google.com/google-ads/api/rest/reference/rest/v15/customers/generateKeywordHistoricalMetrics for details
+export const MAX_KEYWORDS_PER_REQUEST = 10000; // See https://developers.google.com/google-ads/api/rest/reference/rest/v25/customers/generateKeywordHistoricalMetrics for details
 export const LOOKBACK_YEARS = 2;
-// https://developers.google.com/google-ads/api/rest/reference/rest/v18/customers/generateKeywordIdeas
+// https://developers.google.com/google-ads/api/rest/reference/rest/v25/customers/generateKeywordIdeas
 export const MAX_NUMBER_OF_KEYWORD_SEED_IDEAS = 20;
 
-export const getDeveloperToken = () => getScriptProperties('DEVELOPER_TOKEN');
 export const getCustomerId = () => {
   const id = getScriptProperties('ADS_ACCOUNT_ID');
   return id ? id.toString().replace(/-/g, '').trim() : '';
 };
-export const ADS_VERSION = 'v23';
+export const ADS_VERSION = 'v25';
 export const ADS_ENDPOINT = `https://googleads.googleapis.com/${ADS_VERSION}`;
 
 export const addGoogleAdsAuth = (payload, loginCustomerId = '') => {
   const id = loginCustomerId || getCustomerId();
   const headers: Record<string, string> = {
-    'developer-token': getDeveloperToken(),
-    'Authorization': 'Bearer ' + ScriptApp.getOAuthToken(),
+    Authorization: 'Bearer ' + ScriptApp.getOAuthToken(),
   };
   if (id) {
     headers['login-customer-id'] = id;

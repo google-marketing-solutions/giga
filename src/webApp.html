@@ -1585,7 +1585,6 @@ limitations under the License.
       });
 
       const [configStatus, setConfigStatus] = useState({
-        hasDeveloperToken: false,
         hasAdsAccountId: false,
         adsAccountId: '',
         checked: false,
@@ -1682,7 +1681,6 @@ limitations under the License.
       const [isCreatingCampaign, setIsCreatingCampaign] = useState(false);
       const [isGeneratingPrompt, setIsGeneratingPrompt] = useState(false);
       const [pendingAction, setPendingAction] = useState(null);
-      const [devTokenInput, setDevTokenInput] = useState('*****');
 
       const clearCache = () => {
         localStorage.clear();
@@ -1865,12 +1863,6 @@ limitations under the License.
         }
       };
 
-      useEffect(() => {
-        if (configStatus.checked) {
-          setDevTokenInput('');
-        }
-      }, [configStatus]);
-
       const runExplore = async overrideKeywords => {
         if (!useKeywordPlanner && !useGemini) {
           setHighlightKeywordSources(true);
@@ -1924,30 +1916,6 @@ limitations under the License.
           }
         }
 
-        if (!currentStatus.hasDeveloperToken && !currentStatus.adsAccountId) {
-          setIsExploring(false);
-          setPendingAction(() => runExplore);
-          setModalConfig({
-            isOpen: true,
-            type: 'settings',
-            highlight: 'BOTH',
-            message:
-              'Please configure your Developer Token and Ads Account ID to proceed.',
-          });
-          return;
-        }
-
-        if (!currentStatus.hasDeveloperToken) {
-          setIsExploring(false);
-          setPendingAction(() => runExplore);
-          setModalConfig({
-            isOpen: true,
-            type: 'settings',
-            highlight: 'DEVELOPER_TOKEN',
-            message: 'Please configure your Developer Token to proceed.',
-          });
-          return;
-        }
         if (!currentStatus.adsAccountId) {
           setIsExploring(false);
           setPendingAction(() => runExplore);
@@ -2893,10 +2861,6 @@ limitations under the License.
         setMinSearchVolume(newSettings.minSearchVolume);
         setShowClusterNumbers(newSettings.showClusterNumbers);
         setSpreadsheetUrl(newSettings.spreadsheetUrl);
-
-        if (newSettings.devToken && newSettings.devToken !== configStatus.devToken) {
-          await updateScriptProperty('DEVELOPER_TOKEN', newSettings.devToken);
-        }
 
         let finalAdsId = newSettings.adsAccountId;
         if (newSettings.adsAccountId !== configStatus.adsAccountId) {
