@@ -894,7 +894,6 @@ const SettingsModal = ({
   );
   const [localKeywordLimit, setLocalKeywordLimit] = useState(keywordLimit);
   const [localAdsId, setLocalAdsId] = useState(configStatus.adsAccountId || '');
-  const [localDevToken, setLocalDevToken] = useState('');
   const [localSpreadsheetUrl, setLocalSpreadsheetUrl] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   const [infoModalOpen, setInfoModalOpen] = useState(false);
@@ -909,7 +908,6 @@ const SettingsModal = ({
       setLocalKeywordLimit(keywordLimit);
       setLocalSpreadsheetUrl(modalConfig.spreadsheetUrl || '');
       setLocalAdsId(configStatus.adsAccountId || '');
-      setLocalDevToken('');
     }
   }, [
     isOpen,
@@ -925,8 +923,7 @@ const SettingsModal = ({
   useEffect(() => {
     if (
       isOpen &&
-      (modalConfig.highlight === 'ADS_ACCOUNT_ID' ||
-        modalConfig.highlight === 'BOTH') &&
+      modalConfig.highlight === 'ADS_ACCOUNT_ID' &&
       adsInputRef.current
     ) {
       setTimeout(() => {
@@ -978,7 +975,6 @@ const SettingsModal = ({
         showClusterNumbers: localShowClusterNumbers,
         keywordLimit: localKeywordLimit,
         adsAccountId: localAdsId,
-        devToken: localDevToken,
         spreadsheetUrl: localSpreadsheetUrl,
       });
     } catch (error) {
@@ -1492,8 +1488,7 @@ const SettingsModal = ({
                   </label>
                   <div
                     style={
-                      modalConfig.highlight === 'ADS_ACCOUNT_ID' ||
-                      modalConfig.highlight === 'BOTH'
+                      modalConfig.highlight === 'ADS_ACCOUNT_ID'
                         ? {
                             border: '2px solid #dc2626',
                             borderRadius: '8px',
@@ -1511,72 +1506,7 @@ const SettingsModal = ({
                       placeholder="e.g. 123-456-7890"
                       style={{width: '100%', boxSizing: 'border-box'}}
                     />
-                    {(modalConfig.highlight === 'ADS_ACCOUNT_ID' ||
-                      modalConfig.highlight === 'BOTH') && (
-                      <div
-                        style={{
-                          position: 'absolute',
-                          right: '-60px',
-                          top: '50%',
-                          color: '#dc2626',
-                          fontSize: '48px',
-                          fontWeight: 'bold',
-                          zIndex: 9999,
-                          animation: 'bounceHorizontal 1s infinite ease-in-out',
-                        }}
-                      >
-                        ←
-                      </div>
-                    )}
-                  </div>
-                </div>
-                <div className="input-group">
-                  <label
-                    style={{display: 'flex', alignItems: 'center', gap: '4px'}}
-                  >
-                    Developer Token
-                    <span
-                      className="material-symbols-outlined"
-                      style={{
-                        fontSize: '1rem',
-                        color: 'var(--text-secondary)',
-                        cursor: 'pointer',
-                      }}
-                      onClick={e => {
-                        e.preventDefault();
-                        setInfoModalOpen('developer_token');
-                      }}
-                      title="Learn more about the Google Ads Developer Token"
-                    >
-                      info
-                    </span>
-                  </label>
-                  <div
-                    style={
-                      modalConfig.highlight === 'DEVELOPER_TOKEN' ||
-                      modalConfig.highlight === 'BOTH'
-                        ? {
-                            border: '2px solid #dc2626',
-                            borderRadius: '8px',
-                            padding: '4px',
-                            position: 'relative',
-                          }
-                        : {}
-                    }
-                  >
-                    <input
-                      type="text"
-                      value={localDevToken}
-                      onChange={e => setLocalDevToken(e.target.value)}
-                      placeholder={
-                        configStatus.hasDeveloperToken
-                          ? 'Token is set (hidden for safety). Type to update.'
-                          : 'Enter Developer Token'
-                      }
-                      style={{width: '100%', boxSizing: 'border-box'}}
-                    />
-                    {(modalConfig.highlight === 'DEVELOPER_TOKEN' ||
-                      modalConfig.highlight === 'BOTH') && (
+                    {modalConfig.highlight === 'ADS_ACCOUNT_ID' && (
                       <div
                         style={{
                           position: 'absolute',
@@ -1633,14 +1563,13 @@ const SettingsModal = ({
               image_model: 'Image Model',
               location: 'Location',
               ads_account_id: 'Ads Account ID',
-              developer_token: 'Developer Token',
             }[infoModalOpen] || 'Settings Info'
           }
         >
           <div>
             {infoModalOpen === 'min_search_volume' && (
               <p>
-                Keywords with an average monthly search volume below this
+                Keywords with a latest monthly search volume below this
                 threshold will be excluded from the analysis and clustering
                 process. This helps focus the tool on higher-volume terms and
                 reduces unnecessary API calls.
@@ -1745,23 +1674,6 @@ const SettingsModal = ({
                   rel="noopener noreferrer"
                 >
                   Learn more about the Google Ads Keyword Planner API
-                </a>
-                .
-              </p>
-            )}
-            {infoModalOpen === 'developer_token' && (
-              <p>
-                The Developer Token provides programmatic access to the Google
-                Ads API. It is strictly required to execute Keyword Planner
-                volume queries.
-                <br />
-                <br />
-                <a
-                  href="https://developers.google.com/google-ads/api/docs/get-started/dev-token"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  Learn how to obtain a Developer Token
                 </a>
                 .
               </p>
@@ -5790,7 +5702,6 @@ const GigaApp = ({onReset, isDemoMode}) => {
   });
 
   const [configStatus, setConfigStatus] = useState({
-    hasDeveloperToken: false,
     hasAdsAccountId: false,
     hasEnvAdsCredentials: false,
     adsAccountId: '',
@@ -5894,7 +5805,6 @@ const GigaApp = ({onReset, isDemoMode}) => {
   const [isCreatingCampaign, setIsCreatingCampaign] = useState(false);
   const [isGeneratingPrompt, setIsGeneratingPrompt] = useState(false);
   const [pendingAction, setPendingAction] = useState(null);
-  const [devTokenInput, setDevTokenInput] = useState('*****');
 
   const clearCache = () => {
     localStorage.clear();
@@ -6094,12 +6004,6 @@ const GigaApp = ({onReset, isDemoMode}) => {
     }
   };
 
-  useEffect(() => {
-    if (configStatus.checked) {
-      setDevTokenInput('');
-    }
-  }, [configStatus]);
-
   const runExplore = async overrideKeywords => {
     if (!useKeywordPlanner && !useGemini) {
       setHighlightKeywordSources(true);
@@ -6158,32 +6062,6 @@ const GigaApp = ({onReset, isDemoMode}) => {
       }
     }
 
-    if (!currentStatus.hasDeveloperToken && !currentStatus.adsAccountId) {
-      isExploringRef.current = false;
-      setIsExploring(false);
-      setPendingAction(() => runExplore);
-      setModalConfig({
-        isOpen: true,
-        type: 'settings',
-        highlight: 'BOTH',
-        message:
-          'Please configure your Developer Token and Ads Account ID to proceed.',
-      });
-      return;
-    }
-
-    if (!currentStatus.hasDeveloperToken) {
-      isExploringRef.current = false;
-      setIsExploring(false);
-      setPendingAction(() => runExplore);
-      setModalConfig({
-        isOpen: true,
-        type: 'settings',
-        highlight: 'DEVELOPER_TOKEN',
-        message: 'Please configure your Developer Token to proceed.',
-      });
-      return;
-    }
     if (!currentStatus.adsAccountId) {
       isExploringRef.current = false;
       setIsExploring(false);
@@ -6357,7 +6235,7 @@ const GigaApp = ({onReset, isDemoMode}) => {
       // Filter relevant ideas
       const relevant = {};
       processedIdeas.forEach(idea => {
-        if (idea.latestSearchVolume >= minSearchVolume) {
+        if (idea.searchVolume.at(-1) >= minSearchVolume) {
           relevant[idea.text] = idea.searchVolume;
         }
       });
@@ -7278,9 +7156,6 @@ const GigaApp = ({onReset, isDemoMode}) => {
 
     if (finalAdsId !== configStatus.adsAccountId) {
       await updateProperty('ADS_ACCOUNT_ID', finalAdsId);
-    }
-    if (newSettings.devToken) {
-      await updateProperty('DEVELOPER_TOKEN', newSettings.devToken);
     }
 
     setModalConfig({...modalConfig, isOpen: false});
