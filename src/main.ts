@@ -40,16 +40,21 @@ const MIN_SEARCH_VOLUME_THRESHOLD_FOR_LATEST_MONTH = 100;
  * Converts keyword ideas to rows.
  *
  * @param ideas - An array of keyword ideas.
+ * @param minSearchVolume - Minimum latest-month search volume threshold.
  * @returns A list of rows representing the keyword ideas and their metrics.
  */
-export const convertIdeasToRows = ideas =>
+export const convertIdeasToRows = (
+  ideas,
+  minSearchVolume = MIN_SEARCH_VOLUME_THRESHOLD_FOR_LATEST_MONTH
+) =>
   ideas
-    .filter(
-      res =>
-        res.keywordIdeaMetrics?.monthlySearchVolumes?.[
-          res.keywordIdeaMetrics.monthlySearchVolumes.length - 1
-        ].monthlySearches > MIN_SEARCH_VOLUME_THRESHOLD_FOR_LATEST_MONTH
-    )
+    .filter(res => {
+      const volumes = res.keywordIdeaMetrics?.monthlySearchVolumes;
+      if (!volumes || volumes.length === 0) return false;
+      return (
+        Number(volumes[volumes.length - 1]?.monthlySearches) >= minSearchVolume
+      );
+    })
     .map(result => [
       result.text,
       `${result.keywordIdeaMetrics?.avgMonthlySearches || 0}`,
@@ -63,19 +68,21 @@ export const convertIdeasToRows = ideas =>
  * @param geoID - The location ID to target.
  * @param language - The language ID or name.
  * @param maxIdeas - The maximum number of ideas to retrieve.
+ * @param minSearchVolume - Minimum latest-month search volume threshold.
  * @returns A list of rows representing the keyword ideas and their metrics.
  */
 export const getIdeas = (
   keywords: string[],
   geoID: string,
   language: string,
-  maxIdeas: number
+  maxIdeas: number,
+  minSearchVolume = MIN_SEARCH_VOLUME_THRESHOLD_FOR_LATEST_MONTH
 ) => {
   const languageID = isNaN(Number(language))
     ? getLocationId(language)?.id
     : language;
   const ideas = generateKeywordIdeas(keywords, geoID, languageID, maxIdeas);
-  return convertIdeasToRows(ideas);
+  return convertIdeasToRows(ideas, minSearchVolume);
 };
 
 /**

@@ -1562,7 +1562,7 @@ const SettingsModal = ({
           <div>
             {infoModalOpen === 'min_search_volume' && (
               <p>
-                Keywords with an average monthly search volume below this
+                Keywords with a latest monthly search volume below this
                 threshold will be excluded from the analysis and clustering
                 process. This helps focus the tool on higher-volume terms and
                 reduces unnecessary API calls.
@@ -6311,7 +6311,7 @@ const GigaApp = ({onReset, isDemoMode}) => {
       // Filter relevant ideas
       const relevant = {};
       processedIdeas.forEach(idea => {
-        if (idea.searchVolume.at(0) >= minSearchVolume) {
+        if (idea.searchVolume.at(-1) >= minSearchVolume) {
           relevant[idea.text] = idea.searchVolume;
         }
       });
