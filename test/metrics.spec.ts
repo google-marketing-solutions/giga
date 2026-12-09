@@ -221,23 +221,27 @@ describe('getSearchVolumeRow and getYoYGrowth (src/main.ts)', () => {
     },
   });
 
-  it('guards zero baselines instead of returning Infinity', () => {
+  it('labels zero-baseline breakouts as "New" instead of returning Infinity', () => {
     const volumes = [...new Array(23).fill(0), 5000];
     const row = getSearchVolumeRow(makeIdea(volumes));
 
-    expect(row[0]).toBeNull();
-    expect(row[1]).toBeNull();
+    expect(row[0]).toBe('New');
+    expect(row[1]).toBe('New');
     expect(row.slice(2)).toEqual(volumes);
     expect(getYoYGrowth(volumes)).toBeNull();
   });
 
-  it('guards zero-to-zero and short histories instead of returning NaN', () => {
+  it('returns null (blank Sheet cell) for zero-to-zero and short histories instead of NaN', () => {
     expect(getSearchVolumeRow(makeIdea([0, 0])).slice(0, 2)).toEqual([
       null,
       null,
     ]);
     expect(getSearchVolumeRow(makeIdea([100, 150])).slice(0, 2)).toEqual([
       0.5,
+      null,
+    ]);
+    expect(getSearchVolumeRow(makeIdea([0, 150])).slice(0, 2)).toEqual([
+      'New',
       null,
     ]);
     expect(getYoYGrowth([100, 150])).toBeNull();

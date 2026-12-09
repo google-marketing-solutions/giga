@@ -236,8 +236,15 @@ export const getGrowthMetricValue = (
 };
 
 /**
- * Calculates the selected growth metric for each keyword idea, sorted
- * descending by growth with "New" breakout keywords ranked at the top.
+ * Calculates the selected growth metric for each keyword idea.
+ *
+ * Returns rows sorted descending by growth, with "New" first and missing
+ * entries last (does not preserve input order, so callers should not re-sort
+ * or rely on input order).
+ *
+ * @param ideas - Record mapping keyword text to search volume histories.
+ * @param growthMetric - Growth metric key to extract (default: `'three_months_vs_avg'`).
+ * @returns Rows of `[keyword, growth, isNew]` sorted descending (`New` first, missing last).
  */
 export const calculateKeywordGrowth = (
   ideas: Record<string, number[]>,

@@ -181,7 +181,12 @@ export const getInsights = async (
 };
 
 /**
- * Retrieves the search volume row for a keyword idea.
+ * Retrieves the search volume row for a keyword idea for Sheet export.
+ *
+ * Returns `[mom, yoy, ...rawVolumes]` where each growth cell is:
+ * - `'New'` when the baseline is `0` and the latest volume is `> 0` (matching the UI and Sheet exports),
+ * - a numeric decimal ratio when the baseline is non-zero (preserving Sheets percentage formatting), or
+ * - `null` (blank cell in Sheets) when growth is undefined (e.g. `0 -> 0` or missing/short history).
  *
  * @param res - The keyword idea result.
  * @returns The search volume row.
@@ -194,7 +199,11 @@ export const getSearchVolumeRow = res => {
     parseMonthlySearchVolumes(monthlySearchVolumes)
   );
 
-  return [metrics.mom, metrics.yoy, ...rawVolumes];
+  return [
+    metrics.isNewByMetric.mom ? 'New' : metrics.mom,
+    metrics.isNewByMetric.yoy ? 'New' : metrics.yoy,
+    ...rawVolumes,
+  ];
 };
 
 /**
