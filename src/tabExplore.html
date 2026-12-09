@@ -23,6 +23,9 @@ limitations under the License.
     COLOR_PALETTE,
     DARK_MODE_PALETTE,
     MODEL_NAMES,
+    compareGrowthValues,
+    formatGrowthMetric,
+    getGrowthMetricValue,
   } = window;
   const { InputField, SelectField, ChartComponent, Modal, ChipsInput } = window;
 
@@ -243,17 +246,12 @@ limitations under the License.
         for (const metricId of activeMetrics) {
           const minVal = filters.minGrowth[metricId];
           if (minVal !== undefined && minVal !== '') {
-            let growth = 0;
-            if (metricId === 'yoy') growth = item.growthYoY || 0;
-            else if (metricId === 'mom') growth = item.growthMoM || 0;
-            else if (metricId === 'latest_vs_avg')
-              growth = item.growthLatestVsAvg || 0;
-            else if (metricId === 'latest_vs_max')
-              growth = item.growthLatestVsMax || 0;
-            else if (metricId === 'three_months_vs_avg')
-              growth = item.growthThreeMonthsVsAvg || 0;
-
-            if (growth * 100 < Number(minVal)) return false;
+            const { value: growth, isNew } = getGrowthMetricValue(
+              item,
+              metricId
+            );
+            if (isNew) continue;
+            if (growth == null || growth * 100 < Number(minVal)) return false;
           }
         }
 
@@ -265,6 +263,30 @@ limitations under the License.
       let sortableItems = [...filteredIdeas];
       if (sortConfig.key) {
         sortableItems.sort((a, b) => {
+          const growthSortKey =
+            sortConfig.key === 'growth'
+              ? activeMetrics[0] || 'yoy'
+              : sortConfig.key;
+          if (
+            [
+              'yoy',
+              'mom',
+              'latest_vs_avg',
+              'latest_vs_max',
+              'three_months_vs_avg',
+            ].includes(growthSortKey)
+          ) {
+            const aMetric = getGrowthMetricValue(a, growthSortKey);
+            const bMetric = getGrowthMetricValue(b, growthSortKey);
+            return compareGrowthValues(
+              aMetric.value,
+              aMetric.isNew,
+              bMetric.value,
+              bMetric.isNew,
+              sortConfig.direction
+            );
+          }
+
           let aValue, bValue;
           if (sortConfig.key === 'competition') {
             aValue =
@@ -282,40 +304,6 @@ limitations under the License.
               a[sortConfig.key] != null ? Number(a[sortConfig.key]) : null;
             bValue =
               b[sortConfig.key] != null ? Number(b[sortConfig.key]) : null;
-          } else if (sortConfig.key === 'yoy') {
-            aValue = a.growthYoY;
-            bValue = b.growthYoY;
-          } else if (sortConfig.key === 'mom') {
-            aValue = a.growthMoM;
-            bValue = b.growthMoM;
-          } else if (sortConfig.key === 'latest_vs_avg') {
-            aValue = a.growthLatestVsAvg;
-            bValue = b.growthLatestVsAvg;
-          } else if (sortConfig.key === 'latest_vs_max') {
-            aValue = a.growthLatestVsMax;
-            bValue = b.growthLatestVsMax;
-          } else if (sortConfig.key === 'three_months_vs_avg') {
-            aValue = a.growthThreeMonthsVsAvg;
-            bValue = b.growthThreeMonthsVsAvg;
-          } else if (sortConfig.key === 'growth') {
-            // Fallback for default sort which is just 'growth' initially
-            const defaultMetric = activeMetrics[0] || 'yoy';
-            if (defaultMetric === 'yoy') {
-              aValue = a.growthYoY;
-              bValue = b.growthYoY;
-            } else if (defaultMetric === 'mom') {
-              aValue = a.growthMoM;
-              bValue = b.growthMoM;
-            } else if (defaultMetric === 'latest_vs_avg') {
-              aValue = a.growthLatestVsAvg;
-              bValue = b.growthLatestVsAvg;
-            } else if (defaultMetric === 'latest_vs_max') {
-              aValue = a.growthLatestVsMax;
-              bValue = b.growthLatestVsMax;
-            } else if (defaultMetric === 'three_months_vs_avg') {
-              aValue = a.growthThreeMonthsVsAvg;
-              bValue = b.growthThreeMonthsVsAvg;
-            }
           } else {
             aValue = a[sortConfig.key];
             bValue = b[sortConfig.key];
@@ -1097,33 +1085,26 @@ limitations under the License.
                   :
                 </strong>{' '}
                 {(() => {
-                  let val = 0;
-                  if (growthMetric === 'yoy')
-                    val =
-                      selectedCluster.growthYoY ||
-                      selectedCluster.yearOverYearGrowth ||
-                      0;
-                  else if (growthMetric === 'mom')
-                    val = selectedCluster.growthMoM || 0;
-                  else if (growthMetric === 'latest_vs_avg')
-                    val = selectedCluster.growthLatestVsAvg || 0;
-                  else if (growthMetric === 'latest_vs_max')
-                    val = selectedCluster.growthLatestVsMax || 0;
-                  else if (growthMetric === 'three_months_vs_avg')
-                    val = selectedCluster.growthThreeMonthsVsAvg || 0;
+                  const { value: val, isNew } = getGrowthMetricValue(
+                    selectedCluster,
+                    growthMetric
+                  );
                   return (
                     <span
                       style={{
                         color:
-                          val > 0
+                          isNew || (val != null && val > 0)
                             ? 'var(--success)'
-                            : val < 0
+                            : val != null && val < 0
                               ? 'var(--error)'
                               : 'inherit',
+                        fontWeight: isNew ? 600 : 'normal',
                       }}
                     >
-                      {val > 0 ? '+' : ''}
-                      {(val * 100).toFixed(0)}%
+                      {formatGrowthMetric(val, isNew, {
+                        signed: true,
+                        emptyLabel: '-',
+                      })}
                     </span>
                   );
                 })()}
@@ -1760,17 +1741,8 @@ limitations under the License.
                             {vol != null ? vol.toLocaleString() : '-'}
                           </td>
                           {activeMetrics.map(metricId => {
-                            let growth = 0;
-                            if (metricId === 'yoy')
-                              growth = item.growthYoY || 0;
-                            else if (metricId === 'mom')
-                              growth = item.growthMoM || 0;
-                            else if (metricId === 'latest_vs_avg')
-                              growth = item.growthLatestVsAvg || 0;
-                            else if (metricId === 'latest_vs_max')
-                              growth = item.growthLatestVsMax || 0;
-                            else if (metricId === 'three_months_vs_avg')
-                              growth = item.growthThreeMonthsVsAvg || 0;
+                            const { value: growth, isNew } =
+                              getGrowthMetricValue(item, metricId);
 
                             return (
                               <td
@@ -1779,15 +1751,18 @@ limitations under the License.
                                   padding: '8px',
                                   textAlign: 'right',
                                   color:
-                                    growth > 0
+                                    isNew || (growth != null && growth > 0)
                                       ? 'var(--success)'
-                                      : growth < 0
+                                      : growth != null && growth < 0
                                         ? 'var(--error)'
                                         : 'inherit',
+                                  fontWeight: isNew ? 600 : 'normal',
                                 }}
                               >
-                                {growth > 0 ? '+' : ''}
-                                {(growth * 100).toFixed(0)}%
+                                {formatGrowthMetric(growth, isNew, {
+                                  signed: true,
+                                  emptyLabel: '-',
+                                })}
                               </td>
                             );
                           })}

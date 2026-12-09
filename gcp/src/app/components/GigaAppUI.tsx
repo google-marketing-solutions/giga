@@ -24,6 +24,13 @@ import React, {useEffect, useMemo, useRef, useState} from 'react';
 const USER_EMAIL = 'mocked.user@example.com';
 
 import * as serverActions from '../actions/giga-actions';
+import {
+  calculateGrowthMetrics,
+  compareGrowthValues,
+  formatGrowthMetric,
+  getGrowthMetricValue,
+  parseMonthlySearchVolumes,
+} from '../../lib/metrics';
 
 // --- utils.html ---
 
@@ -2537,17 +2544,9 @@ const ExploreTab = ({
       for (const metricId of activeMetrics) {
         const minVal = filters.minGrowth[metricId];
         if (minVal !== undefined && minVal !== '') {
-          let growth = 0;
-          if (metricId === 'yoy') growth = item.growthYoY || 0;
-          else if (metricId === 'mom') growth = item.growthMoM || 0;
-          else if (metricId === 'latest_vs_avg')
-            growth = item.growthLatestVsAvg || 0;
-          else if (metricId === 'latest_vs_max')
-            growth = item.growthLatestVsMax || 0;
-          else if (metricId === 'three_months_vs_avg')
-            growth = item.growthThreeMonthsVsAvg || 0;
-
-          if (growth * 100 < Number(minVal)) return false;
+          const {value: growth, isNew} = getGrowthMetricValue(item, metricId);
+          if (isNew) continue;
+          if (growth == null || growth * 100 < Number(minVal)) return false;
         }
       }
 
@@ -2559,6 +2558,28 @@ const ExploreTab = ({
     let sortableItems = [...filteredIdeas];
     if (sortConfig.key) {
       sortableItems.sort((a, b) => {
+        const growthSortKey =
+          sortConfig.key === 'growth' ? activeMetrics[0] || 'yoy' : sortConfig.key;
+        if (
+          [
+            'yoy',
+            'mom',
+            'latest_vs_avg',
+            'latest_vs_max',
+            'three_months_vs_avg',
+          ].includes(growthSortKey)
+        ) {
+          const aMetric = getGrowthMetricValue(a, growthSortKey);
+          const bMetric = getGrowthMetricValue(b, growthSortKey);
+          return compareGrowthValues(
+            aMetric.value,
+            aMetric.isNew,
+            bMetric.value,
+            bMetric.isNew,
+            sortConfig.direction,
+          );
+        }
+
         let aValue, bValue;
         if (sortConfig.key === 'competition') {
           aValue =
@@ -2574,40 +2595,6 @@ const ExploreTab = ({
         ) {
           aValue = a[sortConfig.key] != null ? Number(a[sortConfig.key]) : null;
           bValue = b[sortConfig.key] != null ? Number(b[sortConfig.key]) : null;
-        } else if (sortConfig.key === 'yoy') {
-          aValue = a.growthYoY;
-          bValue = b.growthYoY;
-        } else if (sortConfig.key === 'mom') {
-          aValue = a.growthMoM;
-          bValue = b.growthMoM;
-        } else if (sortConfig.key === 'latest_vs_avg') {
-          aValue = a.growthLatestVsAvg;
-          bValue = b.growthLatestVsAvg;
-        } else if (sortConfig.key === 'latest_vs_max') {
-          aValue = a.growthLatestVsMax;
-          bValue = b.growthLatestVsMax;
-        } else if (sortConfig.key === 'three_months_vs_avg') {
-          aValue = a.growthThreeMonthsVsAvg;
-          bValue = b.growthThreeMonthsVsAvg;
-        } else if (sortConfig.key === 'growth') {
-          // Fallback for default sort which is just 'growth' initially
-          const defaultMetric = activeMetrics[0] || 'yoy';
-          if (defaultMetric === 'yoy') {
-            aValue = a.growthYoY;
-            bValue = b.growthYoY;
-          } else if (defaultMetric === 'mom') {
-            aValue = a.growthMoM;
-            bValue = b.growthMoM;
-          } else if (defaultMetric === 'latest_vs_avg') {
-            aValue = a.growthLatestVsAvg;
-            bValue = b.growthLatestVsAvg;
-          } else if (defaultMetric === 'latest_vs_max') {
-            aValue = a.growthLatestVsMax;
-            bValue = b.growthLatestVsMax;
-          } else if (defaultMetric === 'three_months_vs_avg') {
-            aValue = a.growthThreeMonthsVsAvg;
-            bValue = b.growthThreeMonthsVsAvg;
-          }
         } else {
           aValue = a[sortConfig.key];
           bValue = b[sortConfig.key];
@@ -3364,33 +3351,26 @@ const ExploreTab = ({
                 :
               </strong>{' '}
               {(() => {
-                let val = 0;
-                if (growthMetric === 'yoy')
-                  val =
-                    selectedCluster.growthYoY ||
-                    selectedCluster.yearOverYearGrowth ||
-                    0;
-                else if (growthMetric === 'mom')
-                  val = selectedCluster.growthMoM || 0;
-                else if (growthMetric === 'latest_vs_avg')
-                  val = selectedCluster.growthLatestVsAvg || 0;
-                else if (growthMetric === 'latest_vs_max')
-                  val = selectedCluster.growthLatestVsMax || 0;
-                else if (growthMetric === 'three_months_vs_avg')
-                  val = selectedCluster.growthThreeMonthsVsAvg || 0;
+                const {value: val, isNew} = getGrowthMetricValue(
+                  selectedCluster,
+                  growthMetric,
+                );
                 return (
                   <span
                     style={{
                       color:
-                        val > 0
+                        isNew || (val != null && val > 0)
                           ? 'var(--success)'
-                          : val < 0
+                          : val != null && val < 0
                             ? 'var(--error)'
                             : 'inherit',
+                      fontWeight: isNew ? 600 : 'normal',
                     }}
                   >
-                    {val > 0 ? '+' : ''}
-                    {(val * 100).toFixed(0)}%
+                    {formatGrowthMetric(val, isNew, {
+                      signed: true,
+                      emptyLabel: '-',
+                    })}
                   </span>
                 );
               })()}
@@ -4011,16 +3991,10 @@ const ExploreTab = ({
                           {vol != null ? vol.toLocaleString() : '-'}
                         </td>
                         {activeMetrics.map(metricId => {
-                          let growth = 0;
-                          if (metricId === 'yoy') growth = item.growthYoY || 0;
-                          else if (metricId === 'mom')
-                            growth = item.growthMoM || 0;
-                          else if (metricId === 'latest_vs_avg')
-                            growth = item.growthLatestVsAvg || 0;
-                          else if (metricId === 'latest_vs_max')
-                            growth = item.growthLatestVsMax || 0;
-                          else if (metricId === 'three_months_vs_avg')
-                            growth = item.growthThreeMonthsVsAvg || 0;
+                          const {value: growth, isNew} = getGrowthMetricValue(
+                            item,
+                            metricId,
+                          );
 
                           return (
                             <td
@@ -4029,15 +4003,18 @@ const ExploreTab = ({
                                 padding: '8px',
                                 textAlign: 'right',
                                 color:
-                                  growth > 0
+                                  isNew || (growth != null && growth > 0)
                                     ? 'var(--success)'
-                                    : growth < 0
+                                    : growth != null && growth < 0
                                       ? 'var(--error)'
                                       : 'inherit',
+                                fontWeight: isNew ? 600 : 'normal',
                               }}
                             >
-                              {growth > 0 ? '+' : ''}
-                              {(growth * 100).toFixed(0)}%
+                              {formatGrowthMetric(growth, isNew, {
+                                signed: true,
+                                emptyLabel: '-',
+                              })}
                             </td>
                           );
                         })}
@@ -6125,56 +6102,29 @@ const GigaApp = ({onReset, isDemoMode}) => {
           .map(([k, res]) => {
             if (!isExploringRef.current) return null;
             const metrics = res.keywordIdeaMetrics;
-            const volumes = metrics.monthlySearchVolumes.map(item =>
-              Number(item.monthlySearches),
+            const volumes = parseMonthlySearchVolumes(
+              metrics.monthlySearchVolumes,
             );
-
-            const len = volumes.length;
-            const latest = len > 0 ? volumes[len - 1] : 0;
-            const prevMonth = len > 1 ? volumes[len - 2] : 0;
-            const prevYear = len > 12 ? volumes[len - 13] : 0;
-
-            const growthYoY =
-              prevYear !== 0 ? (latest - prevYear) / prevYear : 0;
-            const growthMoM =
-              prevMonth !== 0 ? (latest - prevMonth) / prevMonth : 0;
-
-            const totalSum = volumes.reduce((a, b) => a + b, 0);
-            const avg = len > 0 ? totalSum / len : 0;
-            const growthLatestVsAvg = avg !== 0 ? (latest - avg) / avg : 0;
-
-            const historyWithoutLatest = volumes.slice(0, -1);
-            const max =
-              historyWithoutLatest.length > 0
-                ? Math.max(...historyWithoutLatest)
+            const latest =
+              volumes.length > 0 && Number.isFinite(volumes[volumes.length - 1])
+                ? volumes[volumes.length - 1]
                 : 0;
-            const growthLatestVsMax = max !== 0 ? (latest - max) / max : 0;
-
-            const last3Months = volumes.slice(-3);
-            const prevMonths = volumes.slice(-24, -3);
-            const avgLast3 =
-              last3Months.length > 0
-                ? last3Months.reduce((a, b) => a + b, 0) / last3Months.length
-                : 0;
-            const avgPrev =
-              prevMonths.length > 0
-                ? prevMonths.reduce((a, b) => a + b, 0) / prevMonths.length
-                : 0;
-            const growthThreeMonthsVsAvg =
-              avgPrev !== 0 ? (avgLast3 - avgPrev) / avgPrev : 0;
+            const growth = calculateGrowthMetrics(volumes);
 
             return {
               text: k,
               searchVolume: volumes,
-              months: metrics.monthlySearchVolumes.map(
+              months: (metrics.monthlySearchVolumes || []).map(
                 item => `${item.month} ${item.year}`,
               ),
               latestSearchVolume: latest,
-              growthYoY,
-              growthMoM,
-              growthLatestVsAvg,
-              growthLatestVsMax,
-              growthThreeMonthsVsAvg,
+              growthYoY: growth.yoy,
+              growthMoM: growth.mom,
+              growthLatestVsAvg: growth.latest_vs_avg,
+              growthLatestVsMax: growth.latest_vs_max,
+              growthThreeMonthsVsAvg: growth.three_months_vs_avg,
+              isNew: growth.isNew,
+              isNewByMetric: growth.isNewByMetric,
               competition: metrics.competition,
               competition_index: metrics.competitionIndex,
               low_top_of_page_bid_micros: metrics.lowTopOfPageBidMicros,
@@ -6227,43 +6177,15 @@ const GigaApp = ({onReset, isDemoMode}) => {
             .map(metric => {
               if (!isExploringRef.current) return null;
               const hist = metric.keywordMetrics;
-              const volumes = (hist.monthlySearchVolumes || []).map(m =>
-                Number(m.monthlySearches),
+              const volumes = parseMonthlySearchVolumes(
+                hist.monthlySearchVolumes,
               );
-
-              const len = volumes.length;
-              const latest = len > 0 ? volumes[len - 1] : 0;
-              const prevMonth = len > 1 ? volumes[len - 2] : 0;
-              const prevYear = len > 12 ? volumes[len - 13] : 0;
-
-              const growthYoY =
-                prevYear !== 0 ? (latest - prevYear) / prevYear : 0;
-              const growthMoM =
-                prevMonth !== 0 ? (latest - prevMonth) / prevMonth : 0;
-
-              const totalSum = volumes.reduce((a, b) => a + b, 0);
-              const avg = len > 0 ? totalSum / len : 0;
-              const growthLatestVsAvg = avg !== 0 ? (latest - avg) / avg : 0;
-
-              const historyWithoutLatest = volumes.slice(0, -1);
-              const max =
-                historyWithoutLatest.length > 0
-                  ? Math.max(...historyWithoutLatest)
+              const latest =
+                volumes.length > 0 &&
+                Number.isFinite(volumes[volumes.length - 1])
+                  ? volumes[volumes.length - 1]
                   : 0;
-              const growthLatestVsMax = max !== 0 ? (latest - max) / max : 0;
-
-              const last3Months = volumes.slice(-3);
-              const prevMonths = volumes.slice(-24, -3);
-              const avgLast3 =
-                last3Months.length > 0
-                  ? last3Months.reduce((a, b) => a + b, 0) / last3Months.length
-                  : 0;
-              const avgPrev =
-                prevMonths.length > 0
-                  ? prevMonths.reduce((a, b) => a + b, 0) / prevMonths.length
-                  : 0;
-              const growthThreeMonthsVsAvg =
-                avgPrev !== 0 ? (avgLast3 - avgPrev) / avgPrev : 0;
+              const growth = calculateGrowthMetrics(volumes);
 
               return {
                 text: metric.text,
@@ -6272,11 +6194,13 @@ const GigaApp = ({onReset, isDemoMode}) => {
                   m => `${m.month} ${m.year}`,
                 ),
                 latestSearchVolume: latest,
-                growthYoY,
-                growthMoM,
-                growthLatestVsAvg,
-                growthLatestVsMax,
-                growthThreeMonthsVsAvg,
+                growthYoY: growth.yoy,
+                growthMoM: growth.mom,
+                growthLatestVsAvg: growth.latest_vs_avg,
+                growthLatestVsMax: growth.latest_vs_max,
+                growthThreeMonthsVsAvg: growth.three_months_vs_avg,
+                isNew: growth.isNew,
+                isNewByMetric: growth.isNewByMetric,
                 competition: hist.competition,
                 competition_index: hist.competitionIndex,
                 low_top_of_page_bid_micros: hist.lowTopOfPageBidMicros,
@@ -6926,22 +6850,19 @@ const GigaApp = ({onReset, isDemoMode}) => {
   const clustersChartData = useMemo(() => {
     if (!clusters) return null;
     const maxVol = Math.max(...clusters.map(c => c.searchVolume), 1);
+    const clusterMetrics = clusters.map(c =>
+      getGrowthMetricValue(c, growthMetric),
+    );
+    const finiteValues = clusterMetrics
+      .map(m => m.value)
+      .filter(v => v != null && Number.isFinite(v));
+    const maxFiniteY = finiteValues.length > 0 ? Math.max(...finiteValues) : 0;
+    const newPlotY = maxFiniteY > 0 ? maxFiniteY * 1.15 : 1;
 
     return {
       datasets: clusters.map((c, i) => {
-        let yValue = 0;
-
-        if (growthMetric === 'yoy') {
-          yValue = c.growthYoY || c.yearOverYearGrowth || 0;
-        } else if (growthMetric === 'mom') {
-          yValue = c.growthMoM || 0;
-        } else if (growthMetric === 'latest_vs_avg') {
-          yValue = c.growthLatestVsAvg || 0;
-        } else if (growthMetric === 'latest_vs_max') {
-          yValue = c.growthLatestVsMax || 0;
-        } else if (growthMetric === 'three_months_vs_avg') {
-          yValue = c.growthThreeMonthsVsAvg || 0;
-        }
+        const {value: rawGrowth, isNew} = clusterMetrics[i];
+        const yValue = isNew ? newPlotY : (rawGrowth ?? 0);
 
         return {
           label: showClusterNumbers ? `${i + 1} - ${c.topic}` : c.topic,
@@ -6950,6 +6871,8 @@ const GigaApp = ({onReset, isDemoMode}) => {
               x: c.searchVolume || 0,
               y: yValue,
               r: 5 + ((c.searchVolume || 0) / maxVol) * 45,
+              isNew,
+              rawGrowth,
             },
           ],
           backgroundColor: COLOR_PALETTE[i % COLOR_PALETTE.length],
@@ -7049,7 +6972,7 @@ const GigaApp = ({onReset, isDemoMode}) => {
         tooltip: {
           callbacks: {
             label: ctx =>
-              `${ctx.dataset.label}: Vol ${ctx.raw.x}, Growth ${(ctx.raw.y > 0 ? '+' : '') + (ctx.raw.y * 100).toFixed(0)}%`,
+              `${ctx.dataset.label}: Vol ${ctx.raw.x}, Growth ${formatGrowthMetric(ctx.raw.rawGrowth, ctx.raw.isNew, {signed: true, emptyLabel: 'N/A'})}`,
           },
         },
         datalabels: {
@@ -7101,12 +7024,19 @@ const GigaApp = ({onReset, isDemoMode}) => {
         const vol = history && history.length > 0 ? history[0] : 0;
         const idea = ideasData ? ideasData.find(i => i.text === kw) : null;
 
+        const yoyMetric = getGrowthMetricValue(cluster, 'yoy');
+        const momMetric = getGrowthMetricValue(cluster, 'mom');
+
         rows.push([
           cluster.topic,
           kw,
           vol,
-          (cluster.growthYoY * 100).toFixed(0) + '%',
-          (cluster.growthMoM * 100).toFixed(0) + '%',
+          formatGrowthMetric(yoyMetric.value, yoyMetric.isNew, {
+            emptyLabel: '',
+          }),
+          formatGrowthMetric(momMetric.value, momMetric.isNew, {
+            emptyLabel: '',
+          }),
           idea ? idea.competition : '',
           idea ? formatMicrosToCurrency(idea.low_top_of_page_bid_micros) : '',
           idea ? formatMicrosToCurrency(idea.high_top_of_page_bid_micros) : '',
@@ -7134,14 +7064,18 @@ const GigaApp = ({onReset, isDemoMode}) => {
       'High Bid (USD)',
       'Avg CPC (USD)',
     ];
+    const formatCsvGrowth = (idea, metricId) => {
+      const {value, isNew} = getGrowthMetricValue(idea, metricId);
+      return isNew ? 'New' : (value ?? '');
+    };
     const rows = ideasData.map(idea => [
       idea.text,
       idea.latestSearchVolume,
-      idea.growthYoY,
-      idea.growthMoM,
-      idea.growthLatestVsMax,
-      idea.growthLatestVsAvg,
-      idea.growthThreeMonthsVsAvg,
+      formatCsvGrowth(idea, 'yoy'),
+      formatCsvGrowth(idea, 'mom'),
+      formatCsvGrowth(idea, 'latest_vs_max'),
+      formatCsvGrowth(idea, 'latest_vs_avg'),
+      formatCsvGrowth(idea, 'three_months_vs_avg'),
       idea.competition || '',
       formatMicrosToCurrency(idea.low_top_of_page_bid_micros),
       formatMicrosToCurrency(idea.high_top_of_page_bid_micros),

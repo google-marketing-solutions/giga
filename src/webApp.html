@@ -869,6 +869,7 @@ limitations under the License.
     );
   </script>
 
+  <?!= include('metrics'); ?>
   <?!= include('utils'); ?>
   <?!= include('components'); ?>
   <?!=
@@ -899,6 +900,10 @@ limitations under the License.
       downloadFile,
       APP_VERSION,
       compareVersions,
+      calculateGrowthMetrics,
+      formatGrowthMetric,
+      getGrowthMetricValue,
+      parseMonthlySearchVolumes,
     } = window;
 
     const {
@@ -1203,12 +1208,15 @@ limitations under the License.
               ? ideasData.find(i => i.text === kw)
               : null;
 
+            const yoyMetric = getGrowthMetricValue(cluster, 'yoy');
+            const momMetric = getGrowthMetricValue(cluster, 'mom');
+
             rows.push([
               cluster.topic,
               kw,
               vol,
-              cluster.growthYoY,
-              cluster.growthMoM,
+              yoyMetric.isNew ? 'New' : (yoyMetric.value ?? ''),
+              momMetric.isNew ? 'New' : (momMetric.value ?? ''),
               idea ? idea.competition : '',
               idea ? idea.low_top_of_page_bid_micros : '',
               idea ? idea.high_top_of_page_bid_micros : '',
@@ -1957,57 +1965,30 @@ limitations under the License.
               .map(([k, res]) => {
                 if (!isExploringRef.current) return null;
                 const metrics = res.keywordIdeaMetrics;
-                const volumes = metrics.monthlySearchVolumes.map(item =>
-                  Number(item.monthlySearches)
+                const volumes = parseMonthlySearchVolumes(
+                  metrics.monthlySearchVolumes
                 );
-
-                const len = volumes.length;
-                const latest = len > 0 ? volumes[len - 1] : 0;
-                const prevMonth = len > 1 ? volumes[len - 2] : 0;
-                const prevYear = len > 12 ? volumes[len - 13] : 0;
-
-                const growthYoY =
-                  prevYear !== 0 ? (latest - prevYear) / prevYear : 0;
-                const growthMoM =
-                  prevMonth !== 0 ? (latest - prevMonth) / prevMonth : 0;
-
-                const totalSum = volumes.reduce((a, b) => a + b, 0);
-                const avg = len > 0 ? totalSum / len : 0;
-                const growthLatestVsAvg =
-                  avg !== 0 ? (latest - avg) / avg : 0;
-
-                const historyWithoutLatest = volumes.slice(0, -1);
-                const max = historyWithoutLatest.length > 0 ? Math.max(...historyWithoutLatest) : 0;
-                const growthLatestVsMax =
-                  max !== 0 ? (latest - max) / max : 0;
-
-                const last3Months = volumes.slice(-3);
-                const prevMonths = volumes.slice(-24, -3);
-                const avgLast3 =
-                  last3Months.length > 0
-                    ? last3Months.reduce((a, b) => a + b, 0) /
-                    last3Months.length
+                const latest =
+                  volumes.length > 0 &&
+                  Number.isFinite(volumes[volumes.length - 1])
+                    ? volumes[volumes.length - 1]
                     : 0;
-                const avgPrev =
-                  prevMonths.length > 0
-                    ? prevMonths.reduce((a, b) => a + b, 0) /
-                    prevMonths.length
-                    : 0;
-                const growthThreeMonthsVsAvg =
-                  avgPrev !== 0 ? (avgLast3 - avgPrev) / avgPrev : 0;
+                const growth = calculateGrowthMetrics(volumes);
 
                 return {
                   text: k,
                   searchVolume: volumes,
-                  months: metrics.monthlySearchVolumes.map(
+                  months: (metrics.monthlySearchVolumes || []).map(
                     item => `${item.month} ${item.year}`
                   ),
                   latestSearchVolume: latest,
-                  growthYoY,
-                  growthMoM,
-                  growthLatestVsAvg,
-                  growthLatestVsMax,
-                  growthThreeMonthsVsAvg,
+                  growthYoY: growth.yoy,
+                  growthMoM: growth.mom,
+                  growthLatestVsAvg: growth.latest_vs_avg,
+                  growthLatestVsMax: growth.latest_vs_max,
+                  growthThreeMonthsVsAvg: growth.three_months_vs_avg,
+                  isNew: growth.isNew,
+                  isNewByMetric: growth.isNewByMetric,
                   competition: metrics.competition,
                   competition_index: metrics.competitionIndex,
                   low_top_of_page_bid_micros: metrics.lowTopOfPageBidMicros,
@@ -2061,44 +2042,15 @@ limitations under the License.
                 .map(metric => {
                   if (!isExploringRef.current) return null;
                   const hist = metric.keywordMetrics;
-                  const volumes = (hist.monthlySearchVolumes || []).map(m =>
-                    Number(m.monthlySearches)
+                  const volumes = parseMonthlySearchVolumes(
+                    hist.monthlySearchVolumes
                   );
-
-                  const len = volumes.length;
-                  const latest = len > 0 ? volumes[len - 1] : 0;
-                  const prevMonth = len > 1 ? volumes[len - 2] : 0;
-                  const prevYear = len > 12 ? volumes[len - 13] : 0;
-
-                  const growthYoY =
-                    prevYear !== 0 ? (latest - prevYear) / prevYear : 0;
-                  const growthMoM =
-                    prevMonth !== 0 ? (latest - prevMonth) / prevMonth : 0;
-
-                  const totalSum = volumes.reduce((a, b) => a + b, 0);
-                  const avg = len > 0 ? totalSum / len : 0;
-                  const growthLatestVsAvg =
-                    avg !== 0 ? (latest - avg) / avg : 0;
-
-                  const historyWithoutLatest = volumes.slice(0, -1);
-                  const max = historyWithoutLatest.length > 0 ? Math.max(...historyWithoutLatest) : 0;
-                  const growthLatestVsMax =
-                    max !== 0 ? (latest - max) / max : 0;
-
-                  const last3Months = volumes.slice(-3);
-                  const prevMonths = volumes.slice(-24, -3);
-                  const avgLast3 =
-                    last3Months.length > 0
-                      ? last3Months.reduce((a, b) => a + b, 0) /
-                      last3Months.length
+                  const latest =
+                    volumes.length > 0 &&
+                    Number.isFinite(volumes[volumes.length - 1])
+                      ? volumes[volumes.length - 1]
                       : 0;
-                  const avgPrev =
-                    prevMonths.length > 0
-                      ? prevMonths.reduce((a, b) => a + b, 0) /
-                      prevMonths.length
-                      : 0;
-                  const growthThreeMonthsVsAvg =
-                    avgPrev !== 0 ? (avgLast3 - avgPrev) / avgPrev : 0;
+                  const growth = calculateGrowthMetrics(volumes);
 
                   return {
                     text: metric.text,
@@ -2107,11 +2059,13 @@ limitations under the License.
                       m => `${m.month} ${m.year}`
                     ),
                     latestSearchVolume: latest,
-                    growthYoY,
-                    growthMoM,
-                    growthLatestVsAvg,
-                    growthLatestVsMax,
-                    growthThreeMonthsVsAvg,
+                    growthYoY: growth.yoy,
+                    growthMoM: growth.mom,
+                    growthLatestVsAvg: growth.latest_vs_avg,
+                    growthLatestVsMax: growth.latest_vs_max,
+                    growthThreeMonthsVsAvg: growth.three_months_vs_avg,
+                    isNew: growth.isNew,
+                    isNewByMetric: growth.isNewByMetric,
                     competition: hist.competition,
                     competition_index: hist.competitionIndex,
                     low_top_of_page_bid_micros: hist.lowTopOfPageBidMicros,
@@ -2587,22 +2541,20 @@ limitations under the License.
       const clustersChartData = useMemo(() => {
         if (!clusters) return null;
         const maxVol = Math.max(...clusters.map(c => c.searchVolume), 1);
+        const clusterMetrics = clusters.map(c =>
+          getGrowthMetricValue(c, growthMetric)
+        );
+        const finiteValues = clusterMetrics
+          .map(m => m.value)
+          .filter(v => v != null && Number.isFinite(v));
+        const maxFiniteY =
+          finiteValues.length > 0 ? Math.max(...finiteValues) : 0;
+        const newPlotY = maxFiniteY > 0 ? maxFiniteY * 1.15 : 1;
 
         return {
           datasets: clusters.map((c, i) => {
-            let yValue = 0;
-
-            if (growthMetric === 'yoy') {
-              yValue = c.growthYoY || c.yearOverYearGrowth || 0;
-            } else if (growthMetric === 'mom') {
-              yValue = c.growthMoM || 0;
-            } else if (growthMetric === 'latest_vs_avg') {
-              yValue = c.growthLatestVsAvg || 0;
-            } else if (growthMetric === 'latest_vs_max') {
-              yValue = c.growthLatestVsMax || 0;
-            } else if (growthMetric === 'three_months_vs_avg') {
-              yValue = c.growthThreeMonthsVsAvg || 0;
-            }
+            const { value: rawGrowth, isNew } = clusterMetrics[i];
+            const yValue = isNew ? newPlotY : (rawGrowth ?? 0);
 
             return {
               label: showClusterNumbers ? `${i + 1} - ${c.topic}` : c.topic,
@@ -2611,6 +2563,8 @@ limitations under the License.
                   x: c.searchVolume || 0,
                   y: yValue,
                   r: 5 + ((c.searchVolume || 0) / maxVol) * 45,
+                  isNew,
+                  rawGrowth,
                 },
               ],
               backgroundColor: COLOR_PALETTE[i % COLOR_PALETTE.length],
@@ -2706,7 +2660,7 @@ limitations under the License.
             tooltip: {
               callbacks: {
                 label: ctx =>
-                  `${ctx.dataset.label}: Vol ${ctx.raw.x}, Growth ${(ctx.raw.y > 0 ? '+' : '') + (ctx.raw.y * 100).toFixed(0)}%`,              },
+                  `${ctx.dataset.label}: Vol ${ctx.raw.x}, Growth ${formatGrowthMetric(ctx.raw.rawGrowth, ctx.raw.isNew, { signed: true, emptyLabel: 'N/A' })}`,              },
             },
             datalabels: {
               color: '#ffffff',
@@ -2759,12 +2713,19 @@ limitations under the License.
               ? ideasData.find(i => i.text === kw)
               : null;
 
+            const yoyMetric = getGrowthMetricValue(cluster, 'yoy');
+            const momMetric = getGrowthMetricValue(cluster, 'mom');
+
             rows.push([
               cluster.topic,
               kw,
               vol,
-              (cluster.growthYoY * 100).toFixed(0) + '%',
-              (cluster.growthMoM * 100).toFixed(0) + '%',
+              formatGrowthMetric(yoyMetric.value, yoyMetric.isNew, {
+                emptyLabel: '',
+              }),
+              formatGrowthMetric(momMetric.value, momMetric.isNew, {
+                emptyLabel: '',
+              }),
               idea ? idea.competition : '',              idea
                 ? formatMicrosToCurrency(idea.low_top_of_page_bid_micros)
                 : '',
@@ -2795,14 +2756,18 @@ limitations under the License.
           'High Bid (USD)',
           'Avg CPC (USD)',
         ];
+        const formatCsvGrowth = (idea, metricId) => {
+          const { value, isNew } = getGrowthMetricValue(idea, metricId);
+          return isNew ? 'New' : (value ?? '');
+        };
         const rows = ideasData.map(idea => [
           idea.text,
           idea.latestSearchVolume,
-          idea.growthYoY,
-          idea.growthMoM,
-          idea.growthLatestVsMax,
-          idea.growthLatestVsAvg,
-          idea.growthThreeMonthsVsAvg,
+          formatCsvGrowth(idea, 'yoy'),
+          formatCsvGrowth(idea, 'mom'),
+          formatCsvGrowth(idea, 'latest_vs_max'),
+          formatCsvGrowth(idea, 'latest_vs_avg'),
+          formatCsvGrowth(idea, 'three_months_vs_avg'),
           idea.competition || '',
           formatMicrosToCurrency(idea.low_top_of_page_bid_micros),
           formatMicrosToCurrency(idea.high_top_of_page_bid_micros),

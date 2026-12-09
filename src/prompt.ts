@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+import { formatGrowthMetric } from '../gcp/src/lib/metrics';
+
 /**
  * The prompt template used for the insights follow-up chat.
  */
@@ -42,12 +44,13 @@ export const getInsightsPrompt = (
   specificQuestion
 ) => {
   const data = ideaRows.map(row => {
-    return `${row[0]}, ${(row[1] * 100).toFixed(0)}%`;
+    const [keyword, growth, isNew = false] = row;
+    return `${keyword}, ${formatGrowthMetric(growth, isNew, { emptyLabel: 'N/A' })}`;
   });
 
   let instruction = `You are a marketing and strategy analyst and you want to find interesting insights based on the topic(s) [${keywords.join(
     ', '
-  )}] related list provided in the <DATA> section. Cluster this comma-separated list of search terms and ${metricName} search growth and identify overall trends. Also, consider the list is sorted descending by growth rate.`;
+  )}] related list provided in the <DATA> section. Cluster this comma-separated list of search terms and ${metricName} search growth and identify overall trends. Also, consider the list is sorted descending by growth rate. Terms labeled "New" had zero search volume in the baseline period and now show emerging demand.`;
 
   let formatInstruction = `
   Format your response as a JSON object with the following structure:
